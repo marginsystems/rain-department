@@ -1,2 +1,28 @@
-# rain-department
-A first-person Three.js horror short set in a flooded records office.
+# Rain Department
+
+A short, playable first-person horror opening. One cubicle in the records office has its own weather. Find the ringing desk phone at D7.
+
+![Rain and runoff at D7](cover.jpg)
+
+Use WASD to move, drag or use the arrows to look, and press E to answer or replay. On touchscreens, drag on the left to walk, drag on the right to look and tap USE. Sound starts off. Press M to enable it. Contains lightning and a sudden scare.
+
+## Local development
+
+Use Node.js 22.12+ and a WebGL 2 browser with floating point render targets.
+
+```sh
+npm ci
+npm run dev
+```
+
+Run `npm run build` to produce a self-contained Open Web Arcade build in `dist/`. Preview with `npx vite preview`.
+
+## Rendering
+
+- `office.js` builds instanced office props and paints the textures and forms on canvases.
+- `storm.js` marches through a 3D noise field, animates rain, spray and runoff, and distorts a planar reflection with ripples.
+- `main.js` handles motion, the phone sequence, generated sound, lighting and the body camera lens.
+
+Inspired by [Jav's indoor rain demonstration](https://x.com/javpixel_art/status/2134441578907271470). The scene, effects and assets are generated locally. The cover is a frame from the game.
+
+MIT licensed. Three.js is distributed under [its own MIT notice](public/THREE-LICENSE.txt).

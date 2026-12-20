@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="en">
+  <meta charset="UTF-8" /><meta
+    name="viewport"
+    content="width=device-width,initial-scale=1"
+  /><title>Rain Department</title>
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+    body {
+      margin: 0;
+      background: black;
+      color: #e9efef;
+      font: clamp(11px, 1.1vw, 18px)/1.32 monospace;
+      overflow: hidden;
+      touch-action: none;
+      user-select: none;
+      text-shadow: 0 1px 4px black;
+      letter-spacing: 0.04em;
+    }
+    canvas {
+      display: block;
+    }
+    aside {
+      position: absolute;
+      pointer-events: none;
+      inset: 6% 6%;
+      opacity: 0.86;
+    }
+    #right,
+    #meter,
+    #info {
+      position: absolute;
+      right: 0;
+      text-align: right;
+    }
+    #meter,
+    #info {
+      bottom: 0;
+    }
+    #info {
+      left: 0;
+      right: auto;
+      text-align: left;
+    }
+    b {
+      color: #ff1743;
+    }
+    footer {
+      position: absolute;
+      bottom: 9%;
+      width: 100%;
+      text-align: center;
+      white-space: pre-line;
+      pointer-events: none;
+    }
+    span {
+      background: #030709b0;
+      padding: 0.48em 0.8em;
+      line-height: 2;
+      box-decoration-break: clone;
+    }
+    button {
+      position: absolute;
+      background: #091113aa;
+      border: 1px solid #bcc8c980;
+      color: white;
+      font: inherit;
+      padding: 10px;
+      bottom: 16%;
+      right: 6%;
+    }
+    @media (pointer: fine) {
+      button {
+        display: none;
+      }
+    }
+  </style>
+  <aside>
+    <div id="right"><b>●</b> REC<br /><time></time><br />CAM 03 / RECORDS</div>
+    BODYCAM &nbsp; V3.2.1<br />UNIT 0614
+    <div id="info">▰ 92%<br />FOV 96°<br />ISO 800</div>
+    <div id="meter"></div>
+  </aside>
+  <footer></footer>
+  <button>USE</button>
+  <script type="module" src="/main.js"></script>
+</html>

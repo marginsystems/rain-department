@@ -1,0 +1,28 @@
+{
+  "name": "rain-department",
+  "version": "1.0.0",
+  "description": "A first-person Three.js horror short set in a flooded records office.",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build --base=./"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/marginsystems/rain-department.git"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "MIT",
+  "bugs": {
+    "url": "https://github.com/marginsystems/rain-department/issues"
+  },
+  "homepage": "https://github.com/marginsystems/rain-department#readme",
+  "dependencies": {
+    "three": "^0.187.0"
+  },
+  "devDependencies": {
+    "prettier": "^3.10.3",
+    "vite": "^8.4.4"
+  },
+  "type": "module"
+}

@@ -1,0 +1,17 @@
+{
+  "title": "Rain Department",
+  "summary": "A storm has settled over a single desk in Records. Walk into the rain and answer the phone in this short first-person horror scene.",
+  "description": "Unit 0614, overnight shift. The lights are still on in Records. Rain spills from a cloud above cubicle D7, and someone keeps calling the desk. Explore the flooded office through a body camera, follow the blinking phone and listen to the caller. A brief, replayable horror prologue with volumetric clouds, reflective water and procedural audio. Contains lightning and a sudden scare.",
+  "engine": "three-js",
+  "genre": "adventure",
+  "license": "mit",
+  "developer": "Margin Systems",
+  "developer_url": "https://github.com/marginsystems",
+  "source_url": "https://github.com/marginsystems/rain-department",
+  "license_url": "https://github.com/marginsystems/rain-department/blob/main/LICENSE",
+  "cover": "cover.jpg",
+  "contact_email": "contact@mergestorm.ai",
+  "controls": "WASD to walk, drag or use arrows to look, E to answer or replay, M to toggle sound. Touch devices use left drag to walk, right drag to look and USE to interact.",
+  "rights_confirmed": true,
+  "policy_confirmed": true
+}
