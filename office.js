@@ -64,7 +64,7 @@ export function office(scene) {
   }
   const lit = (color) => new T.MeshBasicMaterial({ color });
   const unit = new T.BoxGeometry(),
-    round = new T.SphereGeometry(1, 24, 16),
+    round = new T.SphereGeometry(1, 12, 8),
     rod = new T.CylinderGeometry(1, 1, 1, 14);
   let ox = 0,
     oz = 0;
@@ -85,7 +85,7 @@ export function office(scene) {
   const bevels = new Map();
   function soft(x, y, z, w, h, d, m, r = 0.02, ...rot) {
     const k = [w, h, d, r].join();
-    if (!bevels.has(k)) bevels.set(k, new RoundedBoxGeometry(w, h, d, 2, r));
+    if (!bevels.has(k)) bevels.set(k, new RoundedBoxGeometry(w, h, d, 1, r));
     shape(bevels.get(k), x, y, z, 1, 1, 1, m, ...rot);
   }
   const black = 0x17191b,
@@ -310,6 +310,7 @@ export function office(scene) {
     for (let i = -2; i <= 2; i++)
       station(i * 2.86, z, "D" + (7 + i + (z === 0 ? 0 : z > 0 ? 5 : -5)));
   ox = oz = 0;
+  for (const x of [-2.4, -1.78, 1.78, 2.4]) cabinet(x, 3.44, 5, 0.61);
   cabinet(1.389, 0.008, 5, 0.435);
   for (let i = 0; i < 3; i++)
     box(
@@ -357,7 +358,7 @@ export function office(scene) {
           box(x, 3.74, z, 0.816, 0.05, 0.012, steel);
           const light = new T.PointLight(0xc6e6ff, 1.67, 5);
           light.position.set(x, 3.5, z);
-          scene.add(light);
+          if (Math.abs(x) < 3 && Math.abs(z) < 5) scene.add(light);
         }
     }
   for (const { g, m, a } of batches.values()) {

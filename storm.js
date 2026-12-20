@@ -40,10 +40,10 @@ vec3 lo=(vec3(-3.4,2.21,-2.85)-cameraPosition)*inv;
 vec3 hi=(vec3(3.4,3.8,2.85)-cameraPosition)*inv;
 vec3 near=min(lo,hi);
 float start=max(0.,max(near.x,max(near.y,near.z)));
-float stride=(length(world-cameraPosition)-start)/24.;
+float stride=(length(world-cameraPosition)-start)/18.;
 vec3 p=cameraPosition+dir*(start+stride*hash(gl_FragCoord.xy));
 float light=0.,trans=1.;
-for(int i=0;i<24;i++){
+for(int i=0;i<18;i++){
 float den=density(p);
 float fade=smoothstep(2.21,2.65,p.y);
 float alpha=1.-exp(-den*stride*6.*fade);
@@ -63,8 +63,8 @@ gl_FragColor=vec4(vec3(.56,.73,1.)*light/max(.001,1.-trans),1.-trans);
   scene.add(sky);
   const shader = Reflector.ReflectorShader;
   const mirror = new Reflector(new T.PlaneGeometry(16, 16), {
-    textureWidth: 800,
-    textureHeight: 512,
+    textureWidth: 608,
+    textureHeight: 384,
     clipBias: 0.001,
     shader: {
       ...shader,

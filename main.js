@@ -1,3 +1,4 @@
+import { createCrawler } from "./crawler.js";
 import * as T from "three";
 import { office } from "./office.js";
 import { storm } from "./storm.js";
@@ -27,25 +28,7 @@ scene.add(torch, torch.target);
 const phone = new T.PointLight(0xff6a27, 0, 0.68);
 phone.position.set(-0.6, 1.08, 0.31);
 scene.add(phone);
-const ghost = new T.Group();
-function part(x, y, z, w, h, d, tilt = 0) {
-  const o = new T.Mesh(
-    new T.SphereGeometry(1, 24, 16),
-    new T.MeshBasicMaterial({ color: 0x020303 }),
-  );
-  o.position.set(x, y, z);
-  o.scale.set(w, h, d);
-  o.rotation.z = tilt;
-  ghost.add(o);
-}
-part(0.09, 1.99, 0, 0.123, 0.188, 0.134, -0.46);
-part(0, 1.4, 0, 0.225, 0.531, 0.135);
-for (const s of [-1, 1]) {
-  part(0.225 * s, 1.18, 0, 0.048, 0.61, 0.058, 0.094 * s);
-  part(0.103 * s, 0.56, 0, 0.076, 0.63, 0.085);
-}
-ghost.position.set(0, 0, 4.12);
-scene.add(ghost);
+const animateCrawler = createCrawler(scene);
 const target = new T.WebGLRenderTarget(1, 1, { type: T.HalfFloatType });
 const post = new T.Scene(),
   flat = new T.OrthographicCamera(-1, 1, 1, -1, 0, 1);
@@ -79,13 +62,16 @@ gl_FragColor=vec4(c*signal+grain*.048,1.);
     }),
   ),
 );
+let quality = 1,
+  slow = 0,
+  fast = 0;
 onresize = () => {
   const scale = Math.min(
     devicePixelRatio,
     1800 / innerWidth,
     1100 / innerHeight,
   );
-  renderer.setPixelRatio(scale);
+  renderer.setPixelRatio(scale * quality);
   renderer.setSize(innerWidth, innerHeight);
   target.setSize(canvas.width, canvas.height);
   camera.aspect = innerWidth / innerHeight;
@@ -153,7 +139,6 @@ function use() {
   if (stage === 0 && near()) {
     stage = 1;
     since = time.value;
-    ghost.position.set(x, 0, z + 2.45);
   } else if (stage === 3) location.reload();
 }
 onkeydown = (e) => {
@@ -193,6 +178,9 @@ canvas.onlostpointercapture = (e) => {
   if (drag?.id === e.pointerId) drag = null;
 };
 function open(x, z) {
+  if (Math.abs(Math.abs(x) - 2.09) < 0.82 && Math.abs(z - 3.44) < 0.53)
+    return false;
+
   if (
     Math.abs(x) > 7.57 ||
     Math.abs(z) > 7.5 ||
@@ -216,7 +204,22 @@ let last = performance.now(),
   previousMessage;
 const axis = (a, b) => Number(keys.has(a)) - Number(keys.has(b));
 function render(now) {
-  const dt = Math.min(0.06, (now - last) * 0.001);
+  const dt = Math.min(0.1, Math.max(0, (now - last) * 0.001));
+  // Reduce pixel cost during sustained frame drops. Restore slowly to avoid oscillation.
+  slow = dt > 0.031 ? slow + 1 : Math.max(0, slow - 1);
+  fast = dt < 0.019 ? fast + 1 : 0;
+  if (
+    stage === 0 &&
+    ((slow >= 10 && quality > 0.56) || (fast >= 180 && quality < 1))
+  ) {
+    quality = T.MathUtils.clamp(
+      quality + (slow >= 10 ? -0.15 : 0.075),
+      0.55,
+      1,
+    );
+    fast = slow = 0;
+    onresize();
+  }
   last = now;
   const t = (time.value += dt),
     age = t - since;
@@ -240,7 +243,7 @@ function render(now) {
   vz = damp(vz, (-s * Math.sin(yaw) - f * Math.cos(yaw)) * speed);
   if (stage === 0 && open(x + vx * dt, z)) x += vx * dt;
   if (stage === 0 && open(x, z + vz * dt)) z += vz * dt;
-  walk = damp(walk, Math.hypot(vx, vz));
+  walk = damp(walk, stage === 0 ? Math.hypot(vx, vz) : 0);
   step += walk * dt * 5.3;
   camera.position.set(
     x + 0.023 * Math.sin(t * 0.73) + walk * 0.016 * Math.sin(step),
@@ -267,27 +270,25 @@ function render(now) {
   const call = stage === 0 && t % 3.7 < 1.21;
   phone.intensity = call ? 0.19 + 0.074 * Math.sin(t * 30) : 0;
   if (ring) ring.gain.setTargetAtTime(call ? 0.017 : 0, ctx.currentTime, 0.04);
-  ghost.visible = (stage === 1 && age > 2) || stage === 2;
   if (
     stage === 1 &&
-    ghost.visible &&
-    camera
-      .getWorldDirection(new T.Vector3())
-      .dot(ghost.position.clone().setY(1.55).sub(camera.position).normalize()) >
-      0.87
+    age > 2 &&
+    Math.cos(yaw) < -0.88 &&
+    pitch < 0.22 &&
+    pitch > -0.82
   ) {
     stage = 2;
     since = t;
-  } else if (stage === 2) {
-    ghost.position.lerp(camera.position, 0.98 * (1 - Math.exp(-dt * 2.85)));
-    ghost.position.y = -0.47 * (1 - Math.exp(-age * 3));
-    if (age > 0.96) {
-      stage = 3;
-      since = t;
-    }
   }
+  const elapsed = t - since;
+  animateCrawler(stage === 2 ? elapsed : -1);
+  if (stage === 2 && elapsed > 4.1) stage = 3;
   signal.value =
-    stage === 3 ? 0 : stage === 2 ? 0.68 + 0.2 * Math.sin(age * 19) : 1;
+    stage === 3
+      ? 0
+      : stage === 2
+        ? 1 - T.MathUtils.smoothstep(elapsed, 3.47, 4.1)
+        : 1;
   const touch = matchMedia("(pointer:coarse)").matches;
   let msg =
     stage === 3
@@ -297,7 +298,7 @@ function render(now) {
         : stage === 1
           ? age < 2
             ? "“I can see you.”"
-            : "“Turn around.”"
+            : "“Behind you. By the floor.”"
           : near()
             ? (touch ? "USE" : "[ E ]") + "  ANSWER PHONE"
             : !active && t < 6

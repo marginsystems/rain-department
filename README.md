@@ -23,6 +23,19 @@ Run `npm run build` to produce a self-contained Open Web Arcade build in `dist/`
 - `storm.js` marches through a 3D noise field, animates rain, spray and runoff, and distorts a planar reflection with ripples.
 - `main.js` handles motion, the phone sequence, generated sound, lighting and the body camera lens.
 
-Inspired by [Jav's indoor rain demonstration](https://x.com/javpixel_art/status/2134441578907271470). The scene, effects and assets are generated locally. The cover is a frame from the game.
+Inspired by [Jav's indoor rain demonstration](https://x.com/javpixel_art/status/2134441578907271470). The office furnishings, weather effects and sounds are generated locally. The cover is a frame from the game.
 
-MIT licensed. Three.js is distributed under [its own MIT notice](public/THREE-LICENSE.txt).
+The source code and original procedural assets are MIT licensed. Three.js is distributed under [its own MIT notice](public/THREE-LICENSE.txt).
+
+## Alternate mannequin performance
+
+A fresh clone uses an articulated mannequin with procedural inverse kinematics. The arcade release uses Adobe Mixamo's Mannequin with the Crawling animation, darkened and reshaped for this scene. [Adobe’s Mixamo terms](https://helpx.adobe.com/creative-cloud/faq/mixamo-faq.html) allow royalty-free use in games. The Adobe content is outside the MIT license and is excluded from this repository.
+
+To build that version, export the 55-frame forward hands-and-knees Crawling animation on Mannequin from [Mixamo](https://www.mixamo.com/) as binary FBX with skin, 30 fps, no key reduction, and In Place unchecked. Use Blender 4.4 to prepare the poses before starting Vite.
+
+```sh
+blender -b --factory-startup --python-exit-code 1 -P bake.py -- /path/to/Crawling.fbx
+npm run build
+```
+
+The build embeds the local motion in the game. Keep the FBX and generated private directory out of source control.
