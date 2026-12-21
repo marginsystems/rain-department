@@ -1,6 +1,6 @@
 import * as T from "three";
 // Only include locally baked motion in the finished game. Public clones use IK.
-const clips = import.meta.glob("./private/*.bin", {
+const clips = import.meta.glob("./private/motion.bin", {
   eager: true,
   query: "?url&inline",
   import: "default",

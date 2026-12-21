@@ -21,7 +21,9 @@
     "three": "^0.187.0"
   },
   "devDependencies": {
+    "pngjs": "^7.0.0",
     "prettier": "^3.10.3",
+    "three-mesh-bvh": "^0.10.1",
     "vite": "^8.4.4"
   },
   "type": "module"

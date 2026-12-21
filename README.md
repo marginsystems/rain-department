@@ -4,7 +4,7 @@ A short, playable first-person horror opening. One cubicle in the records office
 
 ![Rain and runoff at D7](cover.jpg)
 
-Use WASD to move, drag or use the arrows to look, and press E to answer or replay. On touchscreens, drag on the left to walk, drag on the right to look and tap USE. Sound starts off. Press M to enable it. Contains lightning and a sudden scare.
+Use WASD to move, click once to capture the mouse, look with the mouse or arrows, press Esc to release the cursor, and press E to answer or replay. On touchscreens, drag on the left to walk, drag on the right to look and tap USE. Sound starts off. Press M to enable it. Contains lightning and a sudden scare.
 
 ## Local development
 
@@ -20,8 +20,24 @@ Run `npm run build` to produce a self-contained Open Web Arcade build in `dist/`
 ## Rendering
 
 - `office.js` builds instanced office props and paints the textures and forms on canvases.
-- `storm.js` marches through a 3D noise field, animates rain, spray and runoff, and distorts a planar reflection with ripples.
-- `main.js` handles motion, the phone sequence, generated sound, lighting and the body camera lens.
+- `lighting.js` loads two overlapping Three.js r187 WebGL light probe grids. The higher priority 20 × 12 × 20 D7 volume replaces the 24 × 6 × 24 office grid inside the cubicle. Both contain Blender Cycles diffuse lighting sampled in 14 directions at each cell center and projected onto nine RGB spherical harmonics coefficients.
+- `storm.js` marches a precomputed density and light volume, adds animated erosion and electrical discharges, and distorts a planar reflection with expanding ripples.
+- `rain.js` uses a height field from the actual office meshes to terminate drops and launch spray. `post.js` resolves multisampled HDR color before filtering bloom and applying the lens.
+- `main.js` handles input, motion, the phone sequence, dynamic lighting and generated sound.
+
+### Rebuilding the lighting and weather
+
+The runtime data is checked in. After changing geometry or lights, run the following from the repository root with Blender 4.4 on your PATH.
+
+```sh
+node bake-office.mjs --cycles
+blender -b --factory-startup --python-exit-code 1 -P cycles.py
+node bake-office.mjs
+node bake-cloud.mjs
+node --test
+```
+
+The first command writes intermediate geometry and lamps under the ignored `private/` directory. Cycles bakes the two half-float `.sh.bin` atlases. The separate CPU ray tracer produces the red visibility and green illumination channels in the three surface maps and the millimeter rain receiver field. Pass `desk`, `floor`, `partition` or `rain` to `bake-office.mjs` to rebuild one of them.
 
 Inspired by [Jav's indoor rain demonstration](https://x.com/javpixel_art/status/2134441578907271470). The office furnishings, weather effects and sounds are generated locally. The cover is a frame from the game.
 

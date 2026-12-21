@@ -1,3 +1,5 @@
+import { lighting } from "./lighting.js";
+import { bodycam } from "./post.js";
 import { open } from "./floor.js";
 import { sightings } from "./sightings.js";
 import { createCrawler } from "./crawler.js";
@@ -14,17 +16,19 @@ const scene = new T.Scene(),
 scene.fog = new T.FogExp2(0x050810, 0.129);
 const time = { value: 0 },
   flash = { value: 0 };
-office(scene);
-storm(scene, time, flash);
-const moon = new T.SpotLight(0xc6ddff, 16, 7, 0.99, 0.82, 1.65);
+const maps = lighting(scene);
+office(scene, maps, time, flash);
+const viewport = { value: new T.Vector2() };
+const strike = storm(scene, time, flash, maps.floor, viewport);
+const moon = new T.SpotLight(0xc9e2f5, 16, 7, 0.99, 0.82, 1.65);
 moon.position.set(-0.23, 2.8, 0.75);
 moon.castShadow = true;
-moon.shadow.mapSize.set(1024, 1024);
+moon.shadow.mapSize.set(2048, 2048);
 moon.shadow.bias = -0.0003;
 moon.shadow.normalBias = 0.006;
 moon.shadow.autoUpdate = false;
 moon.shadow.needsUpdate = true;
-scene.add(moon, new T.HemisphereLight(0xb5d6ff, 0x64545a, 0.062));
+scene.add(moon, new T.HemisphereLight(0xb5d6ff, 0x64545a, 0.04));
 const torch = new T.SpotLight(0xffefdb, 2.03, 7, 0.62, 1);
 scene.add(torch, torch.target);
 const phone = new T.PointLight(0xff6a27, 0, 0.68);
@@ -32,64 +36,26 @@ phone.position.set(-0.6, 1.08, 0.31);
 scene.add(phone);
 const animateCrawler = createCrawler(scene);
 const glimpse = sightings(open);
-const target = new T.WebGLRenderTarget(1, 1, { type: T.HalfFloatType });
-const post = new T.Scene(),
-  flat = new T.OrthographicCamera(-1, 1, 1, -1, 0, 1);
 const signal = { value: 1 };
-post.add(
-  new T.Mesh(
-    new T.PlaneGeometry(2, 2),
-    new T.ShaderMaterial({
-      uniforms: { time, signal, frame: { value: target.texture } },
-      vertexShader: `varying vec2 v;void main(){v=uv;gl_Position=vec4(position.xy,0.,1.);}`,
-      fragmentShader: `uniform sampler2D frame;uniform float time,signal;varying vec2 v;
-float hash(vec2 p){return fract(52.982*fract(dot(p,vec2(.06711,.00583))));}
-void main(){
-vec2 q=v*2.-1.;
-float r=dot(q,q);
-vec2 uv=.5+q*(.456+.036*r);
-vec2 a=q*.0012*r;
-vec3 c=vec3(texture2D(frame,uv+a).r,texture2D(frame,uv).g,texture2D(frame,uv-a).b);
-vec3 glow=vec3(0.);
-for(int i=0;i<12;i++){
-float t=float(i)*2.4;vec2 d=vec2(cos(t)*.58,sin(t))*(1.+float(i));
-glow+=texture2D(frame,uv+d*.0017).rgb+texture2D(frame,uv+d*.005).rgb;
-}
-c+=glow*.006;
-c=pow(1.-exp(-c*1.21),vec3(.49));
-c=mix(c,vec3(dot(c,vec3(.22,.69,.09))),.19);
-c=max(vec3(0.),c-.036)*1.11;c*=1.-smoothstep(.47,1.48,r)*.976;
-float grain=hash(gl_FragCoord.xy+floor(time*32.)*21.)-.5;
-gl_FragColor=vec4(c*signal+grain*.048,1.);
-}`,
-    }),
-  ),
-);
-let quality = 1,
-  slow = 0,
-  fast = 0;
+const post = bodycam(renderer, time, signal);
 onresize = () => {
-  const scale = Math.min(
-    devicePixelRatio,
-    1800 / innerWidth,
-    1100 / innerHeight,
-  );
-  renderer.setPixelRatio(scale * quality);
+  renderer.setPixelRatio(devicePixelRatio);
   renderer.setSize(innerWidth, innerHeight);
-  target.setSize(canvas.width, canvas.height);
+  viewport.value.set(canvas.width, canvas.height);
+  post.resize(canvas.width, canvas.height);
   camera.aspect = innerWidth / innerHeight;
-  camera.fov = Math.max(64, Math.min(88, 108 / camera.aspect));
+  camera.fov = Math.max(75, Math.min(90, 120 / camera.aspect));
   camera.updateProjectionMatrix();
 };
 onresize();
 const $ = (s) => document.querySelector(s),
   keys = new Set();
-let yaw = 0,
-  pitch = 0.116,
-  look = 0,
-  up = 0.116,
-  x = -0.14,
-  z = 2.92,
+let yaw = -0.251,
+  pitch = 0.106,
+  look = -0.251,
+  up = 0.106,
+  x = -0.68,
+  z = 2.96,
   vx = 0,
   vz = 0,
   walk = 0,
@@ -144,7 +110,9 @@ function use() {
     since = time.value;
   } else if (stage === 3) location.reload();
 }
+let freeLook = null;
 onkeydown = (e) => {
+  if (e.code === "Escape") freeLook = null;
   keys.add(e.code);
   active = true;
   if (e.repeat) return;
@@ -154,10 +122,29 @@ onkeydown = (e) => {
 onkeyup = (e) => keys.delete(e.code);
 onblur = () => {
   keys.clear();
-  drag = stick = null;
+  freeLook = drag = stick = null;
 };
 $("button").onclick = use;
+document.addEventListener("mousemove", (e) => {
+  if (document.pointerLockElement !== canvas) return;
+  look -= e.movementX * 0.002;
+  up -= e.movementY * 0.002;
+});
+document.addEventListener("pointerlockchange", () => {
+  freeLook = drag = null;
+  keys.clear();
+});
 canvas.onpointerdown = (e) => {
+  if (e.pointerType === "mouse") {
+    active = true;
+    if (!document.pointerLockElement) {
+      // Unfocused previews and embedded browsers can refuse pointer lock.
+      // Continue tracking the cursor until Escape, blur, or a successful lock.
+      freeLook = { x: e.clientX, y: e.clientY };
+      canvas.requestPointerLock?.()?.catch(() => {});
+    }
+    return;
+  }
   active = true;
   canvas.setPointerCapture(e.pointerId);
   if (e.pointerType === "touch" && e.clientX < innerWidth * 0.38)
@@ -165,6 +152,13 @@ canvas.onpointerdown = (e) => {
   else drag = { id: e.pointerId, x: e.clientX, y: e.clientY };
 };
 canvas.onpointermove = (e) => {
+  if (document.pointerLockElement === canvas) return;
+  if (freeLook && e.pointerType === "mouse") {
+    look -= (e.clientX - freeLook.x) * 0.002;
+    up -= (e.clientY - freeLook.y) * 0.002;
+    freeLook.x = e.clientX;
+    freeLook.y = e.clientY;
+  }
   if (drag?.id === e.pointerId) {
     look -= (e.clientX - drag.x) * 0.005;
     up -= (e.clientY - drag.y) * 0.004;
@@ -176,36 +170,24 @@ canvas.onpointermove = (e) => {
     stick.v = (stick.y - e.clientY) / 60;
   }
 };
-canvas.onlostpointercapture = (e) => {
-  if (stick?.id === e.pointerId) stick = null;
-  if (drag?.id === e.pointerId) drag = null;
-};
+canvas.onpointerup =
+  canvas.onpointercancel =
+  canvas.onlostpointercapture =
+    (e) => {
+      if (stick?.id === e.pointerId) stick = null;
+      if (drag?.id === e.pointerId) drag = null;
+    };
 let last = performance.now(),
   previousMessage;
 const axis = (a, b) => Number(keys.has(a)) - Number(keys.has(b));
 function render(now) {
   const dt = Math.min(0.1, Math.max(0, (now - last) * 0.001));
-  // Reduce pixel cost during sustained frame drops. Restore slowly to avoid oscillation.
-  slow = dt > 0.031 ? slow + 1 : Math.max(0, slow - 1);
-  fast = dt < 0.019 ? fast + 1 : 0;
-  if (
-    stage === 0 &&
-    ((slow >= 10 && quality > 0.56) || (fast >= 180 && quality < 1))
-  ) {
-    quality = T.MathUtils.clamp(
-      quality + (slow >= 10 ? -0.15 : 0.075),
-      0.55,
-      1,
-    );
-    fast = slow = 0;
-    onresize();
-  }
   last = now;
   const t = (time.value += dt),
     age = t - since;
   if (!active) {
-    up = 0.116 + 0.087 * Math.sin(t * 0.59);
-    look = 0.031 * Math.sin(t * 0.53);
+    up = 0.106 + 0.029 * Math.sin(t * 0.59);
+    look = -0.251 + 0.021 * Math.sin(t * 0.53);
   }
   look += axis("ArrowLeft", "ArrowRight") * dt * 1.96;
   up = T.MathUtils.clamp(
@@ -228,8 +210,8 @@ function render(now) {
   walk = damp(walk, stage === 0 ? Math.hypot(vx, vz) : 0);
   step += walk * dt * 5.3;
   camera.position.set(
-    x + 0.023 * Math.sin(t * 0.73) + walk * 0.016 * Math.sin(step),
-    1.38 + 0.012 * Math.sin(t * 1.8) + walk * 0.018 * Math.sin(step * 2),
+    x + 0.017 * Math.sin(t * 0.73) + walk * 0.016 * Math.sin(step),
+    1.22 + 0.012 * Math.sin(t * 1.8) + walk * 0.018 * Math.sin(step * 2),
     z + 0.014 * Math.cos(t * 0.85),
   );
   camera.rotation.set(
@@ -245,12 +227,10 @@ function render(now) {
     .set(0, -0.14, -1)
     .applyQuaternion(camera.quaternion)
     .add(camera.position);
-  flash.value =
-    Math.pow(Math.max(0, Math.sin(t * 0.67 - 1)), 90) *
-    (0.75 + 0.25 * Math.cos(t * 36));
-  moon.intensity = 12 + flash.value * 22;
+  strike(t);
+  moon.intensity = 10.8 + flash.value * 36;
   const call = stage === 0 && t % 3.7 < 1.21;
-  phone.intensity = call ? 0.19 + 0.074 * Math.sin(t * 30) : 0;
+  phone.intensity = call ? 0.048 + 0.019 * Math.sin(t * 30) : 0;
   if (ring) ring.gain.setTargetAtTime(call ? 0.017 : 0, ctx.currentTime, 0.04);
   if (
     stage === 1 &&
@@ -289,11 +269,13 @@ function render(now) {
             : "“Behind you. By the floor.”"
           : near()
             ? (touch ? "USE" : "[ E ]") + "  ANSWER PHONE"
-            : !active && t < 6
+            : !active && t < 4
               ? touch
                 ? "LEFT MOVE   /   RIGHT LOOK"
-                : "WASD  MOVE    DRAG  LOOK    M  SOUND"
-              : "Answer the phone at D7";
+                : "WASD  MOVE    CLICK TO CAPTURE MOUSE    M  SOUND"
+              : t < 9 || (active && t < 14)
+                ? "Answer the phone at D7"
+                : "";
   if (msg !== previousMessage) {
     previousMessage = msg;
     $("footer").innerHTML = msg ? "<span>" + msg + "</span>" : "";
@@ -309,10 +291,7 @@ function render(now) {
         "\nR " +
         "▮".repeat(4 + Math.floor(Math.random() * 4))
       : "MUTED";
-  renderer.setRenderTarget(target);
-  renderer.render(scene, camera);
-  renderer.setRenderTarget(null);
-  renderer.render(post, flat);
+  post.draw(scene, camera, dt);
 }
 renderer.setAnimationLoop(render);
 window.OWA?.ready();

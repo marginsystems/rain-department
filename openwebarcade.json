@@ -11,7 +11,7 @@
   "license_url": "https://github.com/marginsystems/rain-department/blob/main/LICENSE",
   "cover": "cover.jpg",
   "contact_email": "contact@mergestorm.ai",
-  "controls": "WASD to walk, drag or use arrows to look, E to answer or replay, M to toggle sound. Touch devices use left drag to walk, right drag to look and USE to interact.",
+  "controls": "WASD to walk, click once for mouse look, Esc to release, arrows to look, E to answer or replay, M to toggle sound. Touch devices use left drag to walk, right drag to look and USE to interact.",
   "rights_confirmed": true,
   "policy_confirmed": true,
   "asset_rights": {
