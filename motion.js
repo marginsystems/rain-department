@@ -1,15 +1,10 @@
 import * as T from "three";
 // Only include locally baked motion in the finished game. Public clones use IK.
-const clips = import.meta.glob("./private/motion.bin", {
-  eager: true,
-  query: "?url&inline",
-  import: "default",
-});
+import assets from "./assets.js";
 export function mannequin(body) {
-  const uri = clips["./private/motion.bin"];
-  if (!uri) return null;
-  const raw = atob(uri.slice(uri.indexOf(",") + 1));
-  const { buffer } = Uint8Array.from(raw, (c) => c.charCodeAt(0));
+  const clip = assets["private/motion.bin"];
+  if (!clip) return null;
+  const { buffer } = clip;
   const [count, indices, frames] = new Uint32Array(buffer, 0, 3);
   const g = new T.BufferGeometry();
   g.setIndex(new T.BufferAttribute(new Uint16Array(buffer, 12, indices), 1));

@@ -22,6 +22,42 @@
     canvas {
       display: block;
     }
+    #startup {
+      position: fixed;
+      inset: 0;
+      z-index: 2;
+      display: grid;
+      place-content: end center;
+      text-align: center;
+      padding-bottom: 12vh;
+      background: #0b1016;
+      letter-spacing: 0.15em;
+      text-transform: uppercase;
+    }
+    #startup img {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      opacity: 0.64;
+      z-index: -1;
+    }
+    #startup progress {
+      width: min(360px, 72vw);
+      margin: 1em auto;
+      height: 4px;
+      accent-color: #c9e4ef;
+    }
+    #retry {
+      position: static;
+      margin: 1em auto;
+      cursor: pointer;
+      display: block;
+    }
+    #retry[hidden] {
+      display: none;
+    }
     aside {
       position: absolute;
       pointer-events: none;
@@ -77,6 +113,36 @@
       }
     }
   </style>
+  <section id="startup">
+    <img src="./startup.jpg?inline" alt="" />
+    <div id="status" role="status">Loading recording</div>
+    <progress id="progress" max="100"></progress>
+    <button id="retry" hidden>Retry</button>
+  </section>
+  <script>
+    (() => {
+      const panel = document.querySelector("#startup");
+      const retry = document.querySelector("#retry");
+      retry.onclick = () => location.reload();
+      function failed() {
+        if (!panel.isConnected || !retry.hidden) return;
+        document.querySelector("#status").textContent =
+          "Could not start recording";
+        document.querySelector("#progress").hidden = true;
+        retry.hidden = false;
+      }
+      window.addEventListener(
+        "error",
+        (e) => {
+          if (e.target instanceof HTMLScriptElement || e instanceof ErrorEvent)
+            failed();
+        },
+        true,
+      );
+      window.addEventListener("unhandledrejection", failed);
+      setTimeout(failed, 150000);
+    })();
+  </script>
   <aside>
     <div id="right"><b>●</b> REC<br /><time></time><br />CAM 03 / RECORDS</div>
     BODYCAM &nbsp; V3.2.1<br />UNIT 0614
@@ -84,6 +150,6 @@
     <div id="meter"></div>
   </aside>
   <footer></footer>
-  <button>USE</button>
+  <button id="use">USE</button>
   <script type="module" src="/main.js"></script>
 </html>

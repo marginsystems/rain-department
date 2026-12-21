@@ -1,8 +1,6 @@
 import * as T from "three";
-import heights from "./rain.bin?url&inline";
-import { unpack } from "./lighting.js";
-const hits = new Uint16Array(unpack(heights).buffer);
-
+import assets from "./assets.js";
+const hits = new Uint16Array(assets["rain.bin"].buffer);
 // Each trajectory ends on its receiver. The next group of particles launches
 // from that same position and phase, including the streams at the desk edge.
 function receiver(x, z) {

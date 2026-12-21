@@ -15,7 +15,7 @@ npm ci
 npm run dev
 ```
 
-Run `npm run build` to produce a self-contained Open Web Arcade build in `dist/`. Preview with `npx vite preview`.
+Run `npm run build` to produce the Open Web Arcade build in `dist/`. Preview with `npx vite preview`. Both npm commands for development and builds run `pack.mjs` first. It prepares losslessly compressed weather and office data under `.generated/`. Restart the development server after rebaking data. Serve the entire build over HTTP with the binary files as static bytes. The browser decompresses them using DecompressionStream. Startup shows a still until the first rendered frame, with progress and a retry option for interrupted downloads.
 
 ## Rendering
 

@@ -9,12 +9,11 @@ vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);
 return mix(mix(hash(i),hash(i+vec2(1,0)),f.x),mix(hash(i+vec2(0,1)),hash(i+1.),f.x),f.y);
 }
 `;
-import volume from "./anvil.bin?url&inline";
-import { unpack } from "./lighting.js";
+import assets from "./assets.js";
 import { rain } from "./rain.js";
 
 export function storm(scene, time, flash, floor, viewport) {
-  const field = new T.Data3DTexture(unpack(volume), 288, 96, 288);
+  const field = new T.Data3DTexture(assets["anvil.bin"], 288, 96, 288);
   field.format = T.RGFormat;
   field.minFilter = field.magFilter = T.LinearFilter;
   field.needsUpdate = true;

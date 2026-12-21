@@ -124,7 +124,7 @@ onblur = () => {
   keys.clear();
   freeLook = drag = stick = null;
 };
-$("button").onclick = use;
+$("#use").onclick = use;
 document.addEventListener("mousemove", (e) => {
   if (document.pointerLockElement !== canvas) return;
   look -= e.movementX * 0.002;
@@ -292,6 +292,11 @@ function render(now) {
         "▮".repeat(4 + Math.floor(Math.random() * 4))
       : "MUTED";
   post.draw(scene, camera, dt);
+  if (!firstFrame) {
+    firstFrame = true;
+    document.querySelector("#startup").remove();
+    window.OWA?.ready();
+  }
 }
+let firstFrame = false;
 renderer.setAnimationLoop(render);
-window.OWA?.ready();
