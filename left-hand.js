@@ -49,7 +49,10 @@ export function leftHand(glove, leather) {
   ]);
   const fingers = Array.from({ length: 4 }, () => surface(10));
   const thumb = surface(7);
+  let lastGrip;
   return (grip) => {
+    if (lastGrip === grip) return;
+    lastGrip = grip;
     fingers.forEach((draw, i) => {
       const z = (i - 1.5) * 22,
         r = [9, 10.5, 11, 10][i];

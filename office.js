@@ -1,3 +1,4 @@
+import { partitionFinishes, partitions } from "./partitions.js";
 import { peripherals } from "./peripherals.js";
 import * as T from "three";
 import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
@@ -100,11 +101,9 @@ export function office(scene, mapsBaked, time, flash) {
     if (!bevels.has(k)) bevels.set(k, new RoundedBoxGeometry(w, h, d, 1, r));
     shape(bevels.get(k), x, y, z, 1, 1, 1, m, ...rot);
   }
-  maps[1].repeat.set(1.75, 1.75);
   const black = 0x17191b,
     steel = mat(0x858989, 2),
     ivory = mat(0xc2bfa9, 2),
-    cloth = mat(0x3d4548, 1),
     navy = mat(0x314d70, 1);
   const inputDevices = peripherals({
     canvas,
@@ -168,7 +167,13 @@ export function office(scene, mapsBaked, time, flash) {
         c.fillText("REDACTED", 174, H * 0.8 + 28);
       }
     });
-    box(x, y, z, w, h, 0.004, new T.MeshStandardMaterial({ map }), 0, 0, angle);
+    const stock = new T.MeshStandardMaterial({ map });
+    box(x, y, z, w, h, 0.004, stock, 0, 0, angle);
+    // The aisle-facing holder reuses the interior station plate and material.
+    if (!paper) {
+      box(-1.204, 1.64, 0.68, 0.008, 0.119, 0.342, steel);
+      box(-1.2095, 1.64, 0.68, w, h, 0.004, stock, -Math.PI / 2);
+    }
   }
   const archiveLabel = new T.MeshStandardMaterial({
     map: canvas(384, 112, (c) => {
@@ -300,6 +305,7 @@ export function office(scene, mapsBaked, time, flash) {
     };
     return m;
   }
+  const finishes = partitionFinishes(canvas, maps[1]);
   function station(x, z, id) {
     const alternate = x === -2.86 && z === 0;
     if (x || z || !mapsBaked)
@@ -323,13 +329,7 @@ export function office(scene, mapsBaked, time, flash) {
 
     ox = x;
     oz = z;
-    box(0, 1, -0.46, 2.37, 2, 0.06, receiver(cloth, "partition"));
-    box(0, 2, -0.46, 2.39, 0.031, 0.076, steel);
-    box(-1.17, 1, 0.23, 0.06, 2, 1.39, cloth);
-    box(-1.17, 2, 0.23, 0.076, 0.031, 1.39, steel);
-    box(-1.17, 1, 0.93, 0.075, 2, 0.026, steel);
-    for (let i = -1; i <= 1; i++)
-      box(0.58 * i, 1, -0.425, 0.012, 1.96, 0.01, steel);
+    partitions({ box, soft, ball, steel, black, receiver, finishes }, id);
     print(-0.96, 1.913, -0.411, 0.32, 0.097, id + " | OPS");
     for (let i of [-3, -2, 1, 2, 3]) {
       let px = i * 0.29 + rand() * 0.062,
@@ -397,7 +397,41 @@ export function office(scene, mapsBaked, time, flash) {
       );
     if (alternate) ox += 0.54;
     // phone
-    soft(-0.59, 0.807, 0.134, 0.257, 0.095, 0.24, ivory, 0.017, 0, 0.17);
+    // Level plinth seats the phone on the desktop. Only the dial deck tilts.
+    soft(-0.59, 0.764, 0.134, 0.246, 0.012, 0.229, black, 0.004);
+    soft(-0.59, 0.798, 0.134, 0.257, 0.061, 0.24, ivory, 0.011);
+    soft(-0.541, 0.834, 0.134, 0.15, 0.041, 0.234, ivory, 0.009, 0, 0.17);
+    // The saddle stays on the base when the receiver leaves it.
+    for (const end of [-1, 1]) {
+      const seat = 0.135 + end * 0.099;
+      soft(-0.674, 0.834, seat, 0.084, 0.017, 0.064, ivory, 0.006);
+      soft(-0.674, 0.842, seat, 0.066, 0.004, 0.054, black, 0.002);
+      for (const side of [-1, 1])
+        soft(
+          -0.674 + side * 0.042,
+          0.846,
+          seat,
+          0.009,
+          0.034,
+          0.051,
+          ivory,
+          0.004,
+        );
+    }
+    soft(-0.674, 0.829, 0.135, 0.061, 0.006, 0.108, 0x363733, 0.003);
+    for (const end of [-1, 1])
+      box(-0.674, 0.838, 0.135 + end * 0.038, 0.036, 0.014, 0.012, black);
+    for (let j = 0; j < 6; j++)
+      box(
+        -0.48,
+        0.868 - j * 0.0017,
+        0.06 + j * 0.01,
+        0.012,
+        0.004,
+        0.003,
+        black,
+      );
+
     for (let i = 0; i < 4; i++)
       for (let j = 0; j < 3; j++)
         box(

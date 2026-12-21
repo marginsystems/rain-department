@@ -1,3 +1,5 @@
+import { seated } from "./seated.js";
+import { monitorFlash } from "./discharge.js";
 import { pickup, release } from "./pickup.js";
 import { mix, tension } from "./sound.js";
 import { encounters, failures, crossingDuration } from "./fear.js";
@@ -31,6 +33,7 @@ const answer = pickup(scene, handset, play),
   failure = failures(fixtures, play);
 const viewport = { value: new T.Vector2() };
 const strike = storm(scene, time, flash, maps.floor, viewport, play);
+let updateMonitor = monitorFlash(scene);
 const moon = new T.SpotLight(0xc9e2f5, 16, 7, 0.99, 0.82, 1.65);
 moon.position.set(-0.23, 2.8, 0.75);
 moon.castShadow = true;
@@ -45,6 +48,7 @@ scene.add(torch, torch.target);
 const phone = new T.PointLight(0xff6a27, 0, 0.68);
 phone.position.set(-0.6, 1.08, 0.31);
 scene.add(phone);
+const chairScare = seated(scene, play);
 const animateCrawler = createCrawler(scene);
 const glimpse = sightings(open);
 const signal = { value: 1 };
@@ -207,7 +211,13 @@ canvas.onpointerup =
       if (drag?.id === e.pointerId) drag = null;
     };
 let last = performance.now(),
-  previousMessage;
+  previousMessage,
+  previousSecond,
+  previousMeter;
+const clockLabel = $("time"),
+  meterLabel = $("#meter"),
+  statusLabel = $("footer"),
+  touchInput = matchMedia("(pointer:coarse)");
 const axis = (a, b) => Number(keys.has(a)) - Number(keys.has(b));
 function render(now) {
   const dt = Math.min(0.1, Math.max(0, (now - last) * 0.001));
@@ -283,6 +293,9 @@ function render(now) {
     .set(0, -0.14, -1)
     .applyQuaternion(camera.quaternion)
     .add(camera.position);
+  if (updateMonitor?.(t, camera, x, z, oldX, oldZ, stage === 0)) {
+    updateMonitor = null;
+  }
   // Leave the passage clear for a beat before the breaker trips.
   if (stage === 2 && age >= crossingDuration + 0.32) {
     stage = 3;
@@ -317,6 +330,7 @@ function render(now) {
             flash.value,
         )
       : 1;
+  if (dark) signal.value *= chairScare(camera, t, dt, x, z, oldX, oldZ);
   const call = stage === 0 && t % 3.7 < 1.21;
   phone.intensity = call ? 0.048 + 0.019 * Math.sin(t * 30) : 0;
   if (ring) ring.gain.setTargetAtTime(call ? 0.017 : 0, ctx.currentTime, 0.04);
@@ -340,7 +354,7 @@ function render(now) {
   const { pass, inSight } = encounter(camera, t, stage, elapsed, passing);
   whine?.(inSight);
   animateCrawler(pass);
-  const touch = matchMedia("(pointer:coarse)").matches;
+  const touch = touchInput.matches;
   let msg = dark
     ? !post.night.value && outageAge > 0.65 && outageAge < 8
       ? touch
@@ -368,19 +382,27 @@ function render(now) {
               : "";
   if (msg !== previousMessage) {
     previousMessage = msg;
-    $("footer").innerHTML = msg ? "<span>" + msg + "</span>" : "";
+    statusLabel.innerHTML = msg ? "<span>" + msg + "</span>" : "";
   }
-  $("time").textContent = new Date(1800235625000 + t * 1000)
-    .toISOString()
-    .slice(0, 19)
-    .replace("T", " ");
-  $("#meter").innerText =
+  const second = Math.floor(t);
+  if (second !== previousSecond) {
+    previousSecond = second;
+    clockLabel.textContent = new Date(1800235625000 + second * 1000)
+      .toISOString()
+      .slice(0, 19)
+      .replace("T", " ");
+  }
+  const meter =
     ctx?.state === "running"
       ? "L " +
         "▮".repeat(4 + Math.floor(Math.random() * 4)) +
         "\nR " +
         "▮".repeat(4 + Math.floor(Math.random() * 4))
       : "MUTED  [M]";
+  if (meter !== previousMeter) {
+    previousMeter = meter;
+    meterLabel.innerText = meter;
+  }
   post.draw(scene, camera, dt);
   if (!firstFrame) {
     firstFrame = true;

@@ -93,6 +93,7 @@ export function rain(scene, time, flash, viewport, field) {
    energy*=stream?.52:(1.-smoothstep(2.56,3.36,p.y))*(1.-.73*smoothstep(.4,1.25,abs(p.x)));
  }else{
    float a=t*5.3;
+   if(a>1.){gl_Position=vec4(2.,2.,2.,1.);return;}
    float angle=seed.z*2.4+seed.y*617.;
    vec3 direction=vec3(sin(angle),0.,cos(angle));
    p+=direction*(.029+.053*h)*a;
@@ -100,7 +101,6 @@ export function rain(scene, time, flash, viewport, field) {
    tail=p+direction*.001+vec3(0.,.007*(1.-a*2.),0.);
    width*=2.25;
    energy*=6.3*(1.-smoothstep(.1,1.,a));
-   if(a>1.){gl_Position=vec4(2.,2.,2.,1.);return;}
  }
  vec4 start=projectionMatrix*viewMatrix*vec4(p,1.);
  vec4 end=projectionMatrix*viewMatrix*vec4(tail,1.);

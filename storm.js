@@ -1,3 +1,4 @@
+import { reflectionGate } from "./reflection.js";
 import { lightning } from "./discharge.js";
 import * as T from "three";
 import { Reflector } from "three/addons/objects/Reflector.js";
@@ -64,13 +65,16 @@ export function storm(scene, time, flash, floor, viewport, play) {
     vec3 u=p*.19+vec3(.006,-.002,.003)*time;
     float detail=texture(fine,u).r*.52+texture(fine,u*2.21).r*.28+texture(fine,u*5.71).r*.14+texture(fine,u*12.74).r*.06;
     float den=smoothstep(.1,.58,mass.r+(detail-.54)*.91);
+    if(den>0.){
     float alpha=1.-exp(-den*stride*9.);
     float veil=exp(-2.45*length(p-vec3(-.14,2.98,-.36)))+.87*exp(-2.72*length(p-vec3(.83,3.03,.44)));
     float silver=pow(mass.g,1.2)*(.22+detail*1.48)*(1.68-.93*den);
-    float radiance=.0026+1.5*silver*silver+veil*.041+.017*detail*detail+flash*exp(-1.82*length(p-origin))*(.36+3.1*silver);
+    float radiance=.0026+1.5*silver*silver+veil*.041+.017*detail*detail;
+    if(flash!=0.)radiance+=flash*exp(-1.82*length(p-origin))*(.36+3.1*silver);
     light+=trans*alpha*radiance;
     trans*=1.-alpha;
     if(trans<.008)break;
+    }
    }
    p+=dir*stride;
  }
@@ -120,6 +124,13 @@ function water(scene, time, flash, floor) {
  vec3 occ=texture2D(contactMap,p/16.+.5).rgb;
  float pool=n(p*1.54)+.27*n(p*5.5)+.08*n(p*29.);
  float wet=smoothstep(.06,.55,pool+.54-.35*length((p+vec2(0,.64))*vec2(.88,1.08)));
+ float sheen=exp(-abs(p.y+.46)*15.)*(1.-smoothstep(.87,1.13,abs(p.x)));
+ float spray=pow(n(p*vec2(109.,72.)+time*11.),4.)*sheen;
+ vec3 carpet=flash*occ.b*occ.b*vec3(.22,.38,.68)+vec3(.016,.022,.03)*(.19+occ.g*1.75)*(.45+n(p*180.));
+ vec4 base;
+ if(wet==0.){
+   base.rgb=vec3(.22,.31,.41)*spray+carpet*occ.x;
+ }else{
  vec2 uv=vUv.xy/vUv.w;
  float lip=exp(-abs(p.y+.43)*25.)*(1.-smoothstep(1.,1.19,abs(p.x)));
  vec2 rip=wave(p*3.5,1.51)+wave(p*6.2+.3,1.77)+wave(p*8.1-.1,1.92);
@@ -127,12 +138,10 @@ function water(scene, time, flash, floor) {
  vec2 slope=(rip*.026+.009*micro+.006*(n(p*7.-time*.29)-.5)+lip*micro*.046)*wet;
  vec3 V=normalize(cameraPosition-vec3(p.x,0.,-p.y));
  float f=pow(1.-abs(V.y),4.);
- vec4 base=texture2D(tDiffuse,uv+slope*vec2(.25,.54));
+ base=textureLod(tDiffuse,uv+slope*vec2(.25,.54),0.);
  float glint=pow(max(0.,dot(normalize(vec3(slope.x*4.,1.,slope.y*4.)),normalize(V+normalize(vec3(-.23-p.x,2.8,.75+p.y))))),110.);
- float sheen=exp(-abs(p.y+.46)*15.)*(1.-smoothstep(.87,1.13,abs(p.x)));
- float spray=pow(n(p*vec2(109.,72.)+time*11.),4.)*sheen;
- vec3 carpet=flash*occ.b*occ.b*vec3(.22,.38,.68)+vec3(.016,.022,.03)*(.19+occ.g*1.75)*(.45+n(p*180.));
  base.rgb=vec3(.22,.31,.41)*spray+(carpet*(1.-.74*wet)+wet*(base.rgb*(.31+f*.62)+vec3(.65,.82,1.)*glint*(.17+flash)*(.22+5.*lip)))*occ.x;
+ }
  `,
           )
           .replace("blendOverlay( base.rgb, color )", "base.rgb"),
@@ -143,6 +152,11 @@ function water(scene, time, flash, floor) {
     flash,
     contactMap: { value: floor },
   });
+  // Only the resolved color is read by the floor shader.
+  const reflection = mirror.getRenderTarget();
+  reflection.resolveDepthBuffer = false;
+  reflection.storeMultisampledDepthBuffer = false;
+  reflectionGate(mirror);
   mirror.rotation.x = -Math.PI / 2;
   scene.add(mirror);
 }

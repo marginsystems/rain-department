@@ -105,18 +105,24 @@ export function pickup(scene, receiver, play) {
       64 + 128 * (i % 3),
       92 + 128 * Math.floor(i / 3),
     );
-  const plate = new T.Mesh(
-    new T.PlaneGeometry(0.102, 0.103),
-    new T.MeshBasicMaterial({
-      map: new T.CanvasTexture(label),
-      transparent: true,
-      depthWrite: false,
-      color: 0xbac0b3,
-    }),
-  );
-  plate.rotation.x = -Math.PI / 2 + 0.146;
-  plate.position.set(-0.544, 0.864, 0.146);
-  scene.add(plate);
+  // Fit each printed row just above the horizontal tops of its keys.
+  const ink = new T.CanvasTexture(label);
+  ink.anisotropy = 8;
+  const digits = new T.MeshBasicMaterial({
+    map: ink,
+    transparent: true,
+    depthWrite: false,
+    color: 0xbac0b3,
+  });
+  for (let row = 0; row < 4; row++) {
+    const face = new T.PlaneGeometry(0.102, 0.026);
+    const uv = face.attributes.uv;
+    for (let i = 0; i < uv.count; i++) uv.setY(i, (3 - row + uv.getY(i)) / 4);
+    const plate = new T.Mesh(face, digits);
+    plate.rotation.x = -Math.PI / 2;
+    plate.position.set(-0.544, 0.871 - row * 0.005, 0.095 + row * 0.034);
+    scene.add(plate);
+  }
   const strip = document.createElement("canvas");
   strip.width = 512;
   strip.height = 96;

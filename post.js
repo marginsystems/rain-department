@@ -3,6 +3,9 @@ import * as T from "three";
 export function bodycam(renderer, time, signal) {
   const target = new T.WebGLRenderTarget(1, 1, {
     type: T.HalfFloatType,
+    // Depth testing stays multisampled. Post-processing only samples color.
+    resolveDepthBuffer: false,
+    storeMultisampledDepthBuffer: false,
     samples: Math.min(4, renderer.capabilities.maxSamples),
   });
   const halo = new T.WebGLRenderTarget(1, 1, {
