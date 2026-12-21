@@ -1,7 +1,7 @@
 {
   "title": "Rain Department",
   "summary": "A storm has settled over a single desk in Records. Walk into the rain and answer the phone in this short first-person horror scene.",
-  "description": "Unit 0614, overnight shift. The lights are still on in Records. Rain spills from a cloud above cubicle D7, and someone keeps calling the desk. Explore the flooded office through a body camera, follow the blinking phone and look down the aisle. A brief, replayable horror prologue with volumetric clouds, reflective water and procedural audio. Contains lightning and a brief scare.\n\nThe source code is MIT licensed. The arcade edition incorporates Mannequin and Crawling from Adobe Mixamo under Adobe’s royalty-free game-use terms, outside the MIT license.",
+  "description": "Unit 0614, overnight shift. The lights are still on in Records. Rain spills from a cloud above cubicle D7, and someone keeps calling the desk. Explore the flooded office through a body camera, follow the blinking phone and look down the aisle. A brief, replayable horror prologue with volumetric clouds, reflective water and spatial audio and ElevenLabs voice and effects. Contains lightning and a brief scare.\n\nThe source code is MIT licensed. The arcade edition incorporates Mannequin and Crawling from Adobe Mixamo under Adobe’s royalty-free game-use terms, outside the MIT license.",
   "engine": "three-js",
   "genre": "adventure",
   "license": "mit",
@@ -11,12 +11,12 @@
   "license_url": "https://github.com/marginsystems/rain-department/blob/main/LICENSE",
   "cover": "cover.jpg",
   "contact_email": "contact@mergestorm.ai",
-  "controls": "WASD to walk, click once for mouse look, Esc to release, arrows to look, E to answer or replay, M to toggle sound. Touch devices use left drag to walk, right drag to look and USE to interact.",
+  "controls": "WASD to walk, Shift to run, N for night vision, click once for mouse look, Esc to release, arrows to look, E to answer or replay, M to toggle sound. Touch devices use left drag to walk, right drag to look and USE to interact.",
   "rights_confirmed": true,
   "policy_confirmed": true,
   "asset_rights": {
-    "source": "Adobe Mixamo, Mannequin and Crawling",
-    "license": "Adobe Mixamo royalty-free use in the finished game only, excluded from MIT",
+    "source": "ElevenLabs voice and sound effects, Adobe Mixamo Mannequin and Crawling",
+    "license": "ElevenLabs Creator plan and Adobe Mixamo royalty-free use in the finished game only, excluded from MIT",
     "url": "https://helpx.adobe.com/creative-cloud/faq/mixamo-faq.html"
   }
 }

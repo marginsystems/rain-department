@@ -134,7 +134,11 @@
       window.addEventListener(
         "error",
         (e) => {
-          if (e.target instanceof HTMLScriptElement || e instanceof ErrorEvent)
+          if (
+            e.target instanceof HTMLScriptElement ||
+            (e instanceof ErrorEvent &&
+              e.filename?.startsWith(new URL(".", document.baseURI).href))
+          )
             failed();
         },
         true,
@@ -146,6 +150,7 @@
   <aside>
     <div id="right"><b>●</b> REC<br /><time></time><br />CAM 03 / RECORDS</div>
     BODYCAM &nbsp; V3.2.1<br />UNIT 0614
+    <div id="mode"></div>
     <div id="info">▰ 92%<br />FOV 96°<br />ISO 800</div>
     <div id="meter"></div>
   </aside>

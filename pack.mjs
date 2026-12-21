@@ -9,6 +9,19 @@ const packs = [
   ["office", ["office.sh.bin", "d7.sh.bin"]],
 ];
 if (existsSync("private/motion.bin")) packs[1][1].push("private/motion.bin");
+for (const id of [
+  "room",
+  "line",
+  "lift",
+  "slam",
+  "impact",
+  "breath",
+  "snap",
+  "crawl",
+]) {
+  const file = "private/" + id + ".mp3";
+  if (existsSync(file)) packs[1][1].push(file);
+}
 const manifest = [];
 for (const [id, files] of packs) {
   const bytes = files.map((file) => readFileSync(file));

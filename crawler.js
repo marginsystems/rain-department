@@ -32,7 +32,7 @@ export function createCrawler(scene) {
   body.add(shadow);
   shadow.position.y = 0.009;
   body.visible = false;
-  return (seconds, passing) => {
+  return (passing) => {
     if (passing || body.visible) {
       for (const surface of surfaces) surface.opacity = passing?.strength ?? 1;
     }
@@ -42,21 +42,11 @@ export function createCrawler(scene) {
       body.rotation.y = passing.angle;
       rim.position.set(passing.x, 1.34, passing.z);
       rim.intensity = 0.94 * passing.strength;
-      pose(passing.distance, 0.28 * passing.strength);
+      pose(passing.distance, passing.glance ?? 0.28 * passing.strength);
       return;
     }
-    body.visible = seconds >= 0 && seconds < 2.9;
-    if (!body.visible) {
-      rim.intensity = 0;
-      return;
-    }
-    body.rotation.y = 0;
-    rim.position.set(-0.34, 1.29, 4.74);
-    const distance = seconds * 3.1;
-    body.position.set(-4.45 + distance, 0, 4.32);
-    const glance = Math.exp(-((distance - 4.2) ** 2) * 3);
-    rim.intensity = 0.33 + 0.84 * glance;
-    pose(distance, glance);
+    body.visible = false;
+    rim.intensity = 0;
   };
 }
 function procedural(body) {

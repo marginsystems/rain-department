@@ -1,3 +1,4 @@
+import { lightning } from "./discharge.js";
 import * as T from "three";
 import { Reflector } from "three/addons/objects/Reflector.js";
 const noise = `
@@ -12,7 +13,7 @@ return mix(mix(hash(i),hash(i+vec2(1,0)),f.x),mix(hash(i+vec2(0,1)),hash(i+1.),f
 import assets from "./assets.js";
 import { rain } from "./rain.js";
 
-export function storm(scene, time, flash, floor, viewport) {
+export function storm(scene, time, flash, floor, viewport, play) {
   const field = new T.Data3DTexture(assets["anvil.bin"], 288, 96, 288);
   field.format = T.RGFormat;
   field.minFilter = field.magFilter = T.LinearFilter;
@@ -66,7 +67,7 @@ export function storm(scene, time, flash, floor, viewport) {
     float alpha=1.-exp(-den*stride*9.);
     float veil=exp(-2.45*length(p-vec3(-.14,2.98,-.36)))+.87*exp(-2.72*length(p-vec3(.83,3.03,.44)));
     float silver=pow(mass.g,1.2)*(.22+detail*1.48)*(1.68-.93*den);
-    float radiance=.0026+1.5*silver*silver+veil*.041+.017*detail*detail+flash*exp(-2.52*length(p-origin))*(.36+3.1*silver);
+    float radiance=.0026+1.5*silver*silver+veil*.041+.017*detail*detail+flash*exp(-1.82*length(p-origin))*(.36+3.1*silver);
     light+=trans*alpha*radiance;
     trans*=1.-alpha;
     if(trans<.008)break;
@@ -82,71 +83,7 @@ export function storm(scene, time, flash, floor, viewport) {
   scene.add(sky);
   water(scene, time, flash, floor);
   rain(scene, time, flash, viewport, field);
-  return lightning(scene, flash, origin);
-}
-
-function lightning(scene, flash, origin) {
-  const material = new T.LineBasicMaterial({
-    transparent: true,
-    depthWrite: false,
-    blending: T.AdditiveBlending,
-    color: new T.Color(2, 3, 5),
-  });
-  const arc = new T.LineSegments(new T.BufferGeometry(), material);
-  arc.renderOrder = 2;
-  scene.add(arc);
-  let last = -100,
-    next = 2.3;
-  function build() {
-    const points = [];
-    function fork(p, d, n, depth) {
-      for (let i = 0; i < n; i++) {
-        const q = p
-          .clone()
-          .add(d)
-          .add(
-            new T.Vector3(
-              Math.random() - 0.5,
-              Math.random() - 0.5,
-              Math.random() - 0.5,
-            ).multiplyScalar(0.067),
-          );
-        points.push(p, q);
-        if (depth && Math.random() < 0.12)
-          fork(
-            q,
-            new T.Vector3(d.x * 0.45, 0.01, (Math.random() - 0.5) * 0.072),
-            Math.floor(3 + Math.random() * 12),
-            depth - 1,
-          );
-        p = q;
-      }
-    }
-    origin.value.set(Math.random() - 0.5, 2.68, Math.random() * 0.78 - 0.46);
-    for (const sign of [-1, 1])
-      fork(
-        origin.value,
-        new T.Vector3(sign * 0.032, 0.009, sign * 0.008),
-        37,
-        2,
-      );
-    arc.geometry.dispose();
-    arc.geometry = new T.BufferGeometry().setFromPoints(points);
-  }
-  return (t) => {
-    if (t >= next) {
-      last = t;
-      next = t + 6 + Math.random() * 6;
-      build();
-    }
-    const age = t - last;
-    flash.value =
-      Math.exp(-age * 10) * 0.72 +
-      (age > 0.16 ? Math.exp(-14 * (age - 0.16)) : 0) +
-      0.13 * Math.exp(-age * 3);
-    arc.visible = age < 0.34;
-    material.opacity = flash.value * 0.43;
-  };
+  return lightning(scene, flash, origin, play);
 }
 
 function water(scene, time, flash, floor) {
@@ -154,7 +91,7 @@ function water(scene, time, flash, floor) {
   const mirror = new Reflector(new T.PlaneGeometry(16, 16), {
     textureWidth: 1280,
     textureHeight: 768,
-    multisample: 2,
+    multisample: 4,
     clipBias: 0.001,
     shader: {
       ...shader,
@@ -180,21 +117,21 @@ function water(scene, time, flash, floor) {
             "vec4 base = texture2DProj( tDiffuse, vUv );",
             `
  vec2 p=surface;
- vec2 occ=texture2D(contactMap,p/16.+.5).rg;
+ vec3 occ=texture2D(contactMap,p/16.+.5).rgb;
  float pool=n(p*1.54)+.27*n(p*5.5)+.08*n(p*29.);
- float wet=smoothstep(.28,.38,pool+.39-.25*length(p+vec2(0,.64)));
+ float wet=smoothstep(.06,.55,pool+.54-.35*length((p+vec2(0,.64))*vec2(.88,1.08)));
  vec2 uv=vUv.xy/vUv.w;
  float lip=exp(-abs(p.y+.43)*25.)*(1.-smoothstep(1.,1.19,abs(p.x)));
  vec2 rip=wave(p*3.5,1.51)+wave(p*6.2+.3,1.77)+wave(p*8.1-.1,1.92);
  vec2 micro=vec2(n(p*26.+time*.54),n(p*38.-time*.74))-.5;
- vec2 slope=rip*.041+.022*micro+.02*(n(p*7.-time*.29)-.5)+lip*micro*.17;
+ vec2 slope=(rip*.026+.009*micro+.006*(n(p*7.-time*.29)-.5)+lip*micro*.046)*wet;
  vec3 V=normalize(cameraPosition-vec3(p.x,0.,-p.y));
  float f=pow(1.-abs(V.y),4.);
  vec4 base=texture2D(tDiffuse,uv+slope*vec2(.25,.54));
  float glint=pow(max(0.,dot(normalize(vec3(slope.x*4.,1.,slope.y*4.)),normalize(V+normalize(vec3(-.23-p.x,2.8,.75+p.y))))),110.);
  float sheen=exp(-abs(p.y+.46)*15.)*(1.-smoothstep(.87,1.13,abs(p.x)));
  float spray=pow(n(p*vec2(109.,72.)+time*11.),4.)*sheen;
- vec3 carpet=vec3(.016,.022,.03)*(.19+occ.g*1.75)*(.45+n(p*180.));
+ vec3 carpet=flash*occ.b*occ.b*vec3(.22,.38,.68)+vec3(.016,.022,.03)*(.19+occ.g*1.75)*(.45+n(p*180.));
  base.rgb=vec3(.22,.31,.41)*spray+(carpet*(1.-.74*wet)+wet*(base.rgb*(.31+f*.62)+vec3(.65,.82,1.)*glint*(.17+flash)*(.22+5.*lip)))*occ.x;
  `,
           )

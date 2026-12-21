@@ -123,7 +123,27 @@ function bake(name, w, h, normal, point, samples) {
       const offset = 4 * (x + w * y);
       png.data[offset] = Math.round((255 * ao) / samples);
       png.data[offset + 1] = Math.round(255 * Math.min(1, irr));
-      png.data[offset + 2] = 0;
+      // Unit response to a segmented emitter running from CRT to cloud base.
+      let surge = 0;
+      for (let j = 0; j < 16; j++) {
+        const t = (j + 0.5) / 16;
+        ray.direction
+          .set(
+            -0.1 + 0.18 * t + 0.06 * Math.sin(j * golden),
+            1.2 + 1.51 * t,
+            -0.11 + 0.45 * t + 0.06 * Math.cos(j * golden),
+          )
+          .sub(ray.origin);
+        const distance = ray.direction.length();
+        ray.direction.normalize();
+        const facing = ray.direction.dot(normal);
+        if (
+          facing > 0 &&
+          !bvh.raycastFirst(ray, T.DoubleSide, 0.0001, distance)
+        )
+          surge += facing / (16 * (0.16 + distance * distance));
+      }
+      png.data[offset + 2] = Math.round(255 * Math.sqrt(Math.min(1, surge)));
       png.data[offset + 3] = 255;
     }
   }

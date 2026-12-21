@@ -4,7 +4,7 @@ A short, playable first-person horror opening. One cubicle in the records office
 
 ![Rain and runoff at D7](cover.jpg)
 
-Use WASD to move, click once to capture the mouse, look with the mouse or arrows, press Esc to release the cursor, and press E to answer or replay. On touchscreens, drag on the left to walk, drag on the right to look and tap USE. Sound starts off. Press M to enable it. Contains lightning and a sudden scare.
+Use WASD to move, hold Shift to run, toggle night vision with N, click once to capture the mouse, look with the mouse or arrows, press Esc to release the cursor, and press E to answer or replay. On touchscreens, drag on the left to walk, drag on the right to look and tap USE. Sound starts off. Press M to enable it. Contains lightning and a sudden scare.
 
 ## Local development
 
@@ -39,9 +39,15 @@ node --test
 
 The first command writes intermediate geometry and lamps under the ignored `private/` directory. Cycles bakes the two half-float `.sh.bin` atlases. The separate CPU ray tracer produces the red visibility and green illumination channels in the three surface maps and the millimeter rain receiver field. Pass `desk`, `floor`, `partition` or `rain` to `bake-office.mjs` to rebuild one of them.
 
-Inspired by [Jav's indoor rain demonstration](https://x.com/javpixel_art/status/2134441578907271470). The office furnishings, weather effects and sounds are generated locally. The cover is a frame from the game.
+Inspired by [Jav's indoor rain demonstration](https://x.com/javpixel_art/status/2134441578907271470). The office furnishings, weather effects and procedural sound layers are generated locally. The cover is a frame from the game.
 
 The source code and original procedural assets are MIT licensed. Three.js is distributed under [its own MIT notice](public/THREE-LICENSE.txt).
+
+## Phone and sound
+
+The D7 receiver, gloved hand and coiled lead animate for just under four seconds. M enables audio. The arcade release adds [ElevenLabs](https://elevenlabs.io/sound-effects/game) effects and a filtered voice performance outside the MIT code license. Public builds retain the procedural rain, phone ring, sighting tone and subtitles. To use your own recordings, put room, snap, impact, breath, crawl, lift, line and slam MP3 files in private/ with lowercase names. The room loops and the line should last about 2.1 seconds.
+
+The blue channel of each receiver map stores the square root of occlusion-tested irradiance from 16 samples along the monitor discharge. The renderer squares this value and scales it by the strike envelope. Static Cycles probe data stays independent of transient effects.
 
 ## Alternate mannequin performance
 

@@ -48,7 +48,7 @@ test("cloud and receiver maps carry both density and light data", () => {
   assert.equal(cloud.length, 288 * 96 * 288 * 2);
   for (const name of ["desk", "floor", "partition"]) {
     const { data } = PNG.sync.read(readFileSync(name + ".png"));
-    for (const channel of [0, 1])
+    for (const channel of [0, 1, 2])
       assert(data.some((v, i) => i % 4 === channel && v > 15 && v < 250));
   }
   assert(cloud.some((v, i) => i % 2 === 1 && v > 120 && cloud[i - 1] > 0));

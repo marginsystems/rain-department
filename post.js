@@ -11,6 +11,7 @@ export function bodycam(renderer, time, signal) {
     minFilter: T.LinearMipmapLinearFilter,
     generateMipmaps: true,
   });
+  const night = { value: 0 };
   const wet = { value: 0 };
   const flat = new T.OrthographicCamera(-1, 1, 1, -1, 0, 1);
   const geometry = new T.PlaneGeometry(2, 2);
@@ -22,13 +23,14 @@ export function bodycam(renderer, time, signal) {
           time,
           signal,
           wet,
+          night,
           frame: { value: target.texture },
           bloom: { value: halo.texture },
         },
         vertexShader:
           "varying vec2 v;void main(){v=uv;gl_Position=vec4(position.xy,0.,1.);}",
         fragmentShader:
-          "uniform sampler2D frame,bloom;uniform float time,signal,wet;varying vec2 v;\n" +
+          "uniform sampler2D frame,bloom;uniform float time,signal,wet,night;varying vec2 v;\n" +
           fragmentShader,
       }),
     );
@@ -61,7 +63,7 @@ float hash(vec2 p){return fract(52.982*fract(dot(p,vec2(.06711,.00583))));}
 void main(){
  vec2 q=v*2.-1.;
  float r=dot(q,q);
- vec2 uv=.5+q*(.458+.035*r);
+ vec2 uv=.5+q*(.441+.028*r);
  // Water on the cover glass catches the troffers when the wearer
  // walks into the downpour. Keep the center readable.
  vec2 scale=vec2(textureSize(frame,0));
@@ -78,16 +80,22 @@ void main(){
  vec3 c=vec3(texture2D(frame,uv+offset).r,texture2D(frame,uv).g,texture2D(frame,uv-offset).b);
  c+=.031*lens*exp(-abs(dist-.092)*77.)*smoothstep(.01,.061,delta.y);
  c+=texture2D(veil,uv).rgb;
+ if(night>.5){
+  float l=dot(c,vec3(.24,.69,.07));
+  float gain=log(1.+max(l,0.)*540.)*.38;
+  c=vec3(.26,1.,.51)*gain+vec3(.006,.022,.011);
+ }
  c=pow(1.-exp(-max(c,vec3(0.))*1.21),vec3(.49));
  c=mix(c,vec3(dot(c,vec3(.22,.69,.09))),.19);
- c=max(vec3(0.),c-.026)*1.09;float lensRadius=dot(q*vec2(1.09,.84),q*vec2(1.09,.84));
- c*=1.-smoothstep(.44,1.22,lensRadius)*.99;
- c+=vec3(.06,.073,.081)*exp(-abs(lensRadius-1.01)*24.)*smoothstep(.2,.96,-q.x);
+ c=max(vec3(0.),c-.026)*1.09;
+ c*=1.-.28*smoothstep(.24,2.,r);
+ c+=night*.013*sin(gl_FragCoord.y*2.2);
  float grain=hash(gl_FragCoord.xy+floor(time*32.)*21.)-.5;
- gl_FragColor=vec4((c+grain*.018)*signal,1.);
+ gl_FragColor=vec4((c+grain*(.018+.048*night))*signal,1.);
 }`);
   grade.material.uniforms.veil = { value: diffuse.texture };
   return {
+    night,
     resize(w, h) {
       target.setSize(w, h);
       diffuse.setSize(Math.max(1, w >> 2), Math.max(1, h >> 2));

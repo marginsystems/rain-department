@@ -66,6 +66,9 @@ export function office(scene, mapsBaked, time, flash) {
   const unit = new T.BoxGeometry(),
     round = new T.SphereGeometry(1, 12, 8),
     rod = new T.CylinderGeometry(1, 1, 1, 14);
+  const handset = new T.Group();
+  scene.add(handset);
+  let moving = false;
   let ox = 0,
     oz = 0;
   function shape(g, x, y, z, w, h, d, m, ry = 0, rx = 0, rz = 0) {
@@ -75,6 +78,14 @@ export function office(scene, mapsBaked, time, flash) {
     o.scale.set(w, h, d);
     o.rotation.set(rx, ry, rz, "YXZ");
     o.updateMatrix();
+    if (moving) {
+      const mesh = new T.Mesh(g, m);
+      mesh.applyMatrix4(o.matrix);
+      mesh.position.sub(handset.position);
+      mesh.castShadow = mesh.receiveShadow = true;
+      handset.add(mesh);
+      return;
+    }
     const key = g.uuid + m.uuid;
     if (!batches.has(key)) batches.set(key, { g, m, a: [] });
     batches.get(key).a.push(o.matrix);
@@ -257,7 +268,8 @@ export function office(scene, mapsBaked, time, flash) {
       #include <aomap_fragment>
       if(${top ? "localPoint.y>.751" : "localPoint.z>-.431"}){
         vec2 xy=${top ? "vec2(localPoint.x/2.29+.5,.5-localPoint.z/.835)" : "vec2(localPoint.x/2.37+.5,localPoint.y*.5)"};
-        vec2 irradiance=texture2D(baked,xy).rg;
+        vec3 irradiance=texture2D(baked,xy).rgb;
+        reflectedLight.indirectDiffuse+=diffuseColor.rgb*irradiance.b*irradiance.b*flash*vec3(.72,1.26,2.4);
         reflectedLight.directDiffuse*=mix(.09,1.,irradiance.x*irradiance.x);
         reflectedLight.indirectDiffuse+=diffuseColor.rgb*irradiance.y*vec3(.14,.18,.23);
         reflectedLight.indirectDiffuse*=irradiance.x;
@@ -400,21 +412,42 @@ export function office(scene, mapsBaked, time, flash) {
           0.026,
           black,
         );
+    moving = !!mapsBaked && !x && !z;
+    if (moving) handset.position.set(-0.674, 0.91, 0.135);
     soft(-0.674, 0.91, 0.135, 0.057, 0.045, 0.265, ivory, 0.022);
     for (let i of [-1, 1])
       soft(-0.674, 0.879, 0.135 + i * 0.099, 0.077, 0.07, 0.078, ivory, 0.02);
-    for (let i = 0; i < 27; i++) {
-      const a = i / 26;
-      ball(
-        -0.686 - 0.074 * Math.sin(a * 3.14),
-        0.904 - 0.131 * Math.sin(a * 2.05),
-        0.029 - 0.22 * a,
-        0.013,
-        0.009,
-        0.008,
-        black,
-      );
-    }
+    if (moving) {
+      for (let k = 0; k < 8; k++)
+        box(-0.69 + k * 0.005, 0.934, 0.057, 0.002, 0.001, 0.024, black);
+      for (const sign of [-1, 1]) {
+        const center = 0.135 + sign * 0.099;
+        soft(-0.674, 0.858, center, 0.078, 0.004, 0.079, 0x555951, 0.001);
+        for (let j = 0; j < 12; j++)
+          tube(
+            -0.674 + 0.02 * Math.sin(j * 0.524),
+            0.844,
+            center + 0.02 * Math.cos(j * 0.524),
+            0.002,
+            0.003,
+            0.002,
+            black,
+          );
+      }
+      moving = false;
+    } else
+      for (let i = 0; i < 27; i++) {
+        const a = i / 26;
+        ball(
+          -0.686 - 0.074 * Math.sin(a * 3.14),
+          0.904 - 0.131 * Math.sin(a * 2.05),
+          0.029 - 0.22 * a,
+          0.013,
+          0.009,
+          0.008,
+          black,
+        );
+      }
     ox = x;
     for (let i = 0; i < 18; i++)
       box(
@@ -480,8 +513,9 @@ export function office(scene, mapsBaked, time, flash) {
       tube(-0.589, 0.767, 0.34, 0.005, 0.017, 0.005, steel, 0, -0.11, 1.57);
       for (let k = 0; k < 11; k++)
         box(-0.23 + k * 0.006, 0.882, 0.006, 0.003, 0.016, 0.006, black);
-      for (let k = 0; k < 8; k++)
-        box(-0.69 + k * 0.005, 0.934, 0.057, 0.002, 0.001, 0.024, black);
+      if (!mapsBaked)
+        for (let k = 0; k < 8; k++)
+          box(-0.69 + k * 0.005, 0.934, 0.057, 0.002, 0.001, 0.024, black);
       box(-0.1, 0.863, -0.122, 0.35, 0.009, 0.25, black);
       box(-0.092, 0.883, 0.009, 0.061, 0.016, 0.005, steel);
       for (let i = 0; i < 4; i++) {
@@ -594,6 +628,7 @@ export function office(scene, mapsBaked, time, flash) {
     c.fillStyle = "#17242b88";
     for (let i = 0; i <= 320; i += 40) c.fillRect(0, i + 5, 512, 5);
   });
+  const fixtures = [];
   for (let i = -8; i < 8; i++)
     for (let j = -8; j < 8; j++) {
       box(i + 0.5, 3.87, j + 0.5, 0.993, 0.08, 0.993, 0x777975);
@@ -607,12 +642,15 @@ export function office(scene, mapsBaked, time, flash) {
             j === 4 ||
             (j === -4 && i === -7) ||
             (i === -3 && j === -8);
-          box(x, 3.765, z, 0.8, 0.02, 0.5, on ? glow : mat(0x262d34));
+          const bulb = on ? glow.clone() : mat(0x262d34);
+          box(x, 3.765, z, 0.8, 0.02, 0.5, bulb);
           box(x, 3.74, z, 0.816, 0.05, 0.012, steel);
           const light = new T.PointLight(0xc6e6ff, j === 0 ? 3.6 : 0.52, 5);
           light.position.set(x, 3.5, z);
-          if ((!mapsBaked || j === 0) && Math.abs(x) < 3 && Math.abs(z) < 5)
+          if ((!mapsBaked || on) && Math.abs(x) < 3 && Math.abs(z) < 5) {
             scene.add(light);
+            if (on) fixtures.push({ bulb, light, color: bulb.color.clone() });
+          }
         }
     }
   for (const { g, m, a } of batches.values()) {
@@ -621,4 +659,5 @@ export function office(scene, mapsBaked, time, flash) {
     mesh.castShadow = mesh.receiveShadow = !m.isMeshBasicMaterial;
     scene.add(mesh);
   }
+  return { fixtures, handset };
 }

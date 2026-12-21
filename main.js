@@ -1,3 +1,6 @@
+import { pickup, release } from "./pickup.js";
+import { mix, tension } from "./sound.js";
+import { encounters, failures } from "./fear.js";
 import { lighting } from "./lighting.js";
 import { bodycam } from "./post.js";
 import { open } from "./floor.js";
@@ -17,9 +20,17 @@ scene.fog = new T.FogExp2(0x050810, 0.129);
 const time = { value: 0 },
   flash = { value: 0 };
 const maps = lighting(scene);
-office(scene, maps, time, flash);
+const { fixtures, handset } = office(scene, maps, time, flash);
+let emit,
+  whine,
+  callStart,
+  breathAt = 6 + Math.random() * 12;
+const play = (...args) => emit?.(...args);
+const answer = pickup(scene, handset, play),
+  encounter = encounters(play),
+  failure = failures(fixtures, play);
 const viewport = { value: new T.Vector2() };
-const strike = storm(scene, time, flash, maps.floor, viewport);
+const strike = storm(scene, time, flash, maps.floor, viewport, play);
 const moon = new T.SpotLight(0xc9e2f5, 16, 7, 0.99, 0.82, 1.65);
 moon.position.set(-0.23, 2.8, 0.75);
 moon.castShadow = true;
@@ -74,12 +85,14 @@ function sound() {
     return;
   }
   ctx = new AudioContext();
+  emit = mix(ctx, camera);
+  whine = tension(ctx);
   const buf = ctx.createBuffer(1, ctx.sampleRate * 4, ctx.sampleRate);
   const samples = buf.getChannelData(0);
   for (let i = 0; i < samples.length; i++) samples[i] = Math.random() * 2 - 1;
   for (const [freq, level] of [
-    [450, 0.21],
-    [3100, 0.032],
+    [450, 0.086],
+    [3100, 0.017],
   ]) {
     const src = ctx.createBufferSource(),
       filter = ctx.createBiquadFilter(),
@@ -102,11 +115,20 @@ function sound() {
   }
 }
 function near() {
-  return Math.hypot(x + 0.59, z - 0.15) < 1.56 && Math.cos(yaw) > 0.45;
+  return (
+    Math.hypot(x + 0.59, z - 0.15) < 1.56 &&
+    z > 0.61 &&
+    x < 0.38 &&
+    Math.cos(yaw) > 0.45
+  );
 }
 function use() {
   if (stage === 0 && near()) {
     stage = 1;
+    callStart = { x, z, yaw, pitch };
+    keys.clear();
+    vx = vz = 0;
+    drag = stick = null;
     since = time.value;
   } else if (stage === 3) location.reload();
 }
@@ -117,6 +139,10 @@ onkeydown = (e) => {
   active = true;
   if (e.repeat) return;
   if (e.code === "KeyM") sound();
+  if (e.code === "KeyN") {
+    post.night.value = 1 - post.night.value;
+    $("#mode").textContent = post.night.value ? "NV ON" : "";
+  }
   if (e.code === "KeyE" || e.code === "Space") use();
 };
 onkeyup = (e) => keys.delete(e.code);
@@ -189,26 +215,55 @@ function render(now) {
     up = 0.106 + 0.029 * Math.sin(t * 0.59);
     look = -0.251 + 0.021 * Math.sin(t * 0.53);
   }
-  look += axis("ArrowLeft", "ArrowRight") * dt * 1.96;
-  up = T.MathUtils.clamp(
-    up + axis("ArrowUp", "ArrowDown") * dt * 1.39,
-    -1.4,
-    1.45,
-  );
+  const locked = stage === 1 && age < release;
+  if (locked) {
+    const u = T.MathUtils.smoothstep(age, 0, 0.49);
+    x = T.MathUtils.lerp(callStart.x, -0.55, u);
+    z = T.MathUtils.lerp(callStart.z, 0.83, u);
+    const kick = Math.max(0, age - 3.55);
+    look = yaw =
+      callStart.yaw +
+      Math.atan2(
+        Math.sin(0.12 - callStart.yaw),
+        Math.cos(0.12 - callStart.yaw),
+      ) *
+        u;
+    up = pitch =
+      T.MathUtils.lerp(callStart.pitch, -0.46, u) +
+      0.08 *
+        (T.MathUtils.smoothstep(age, 0.74, 1.32) -
+          T.MathUtils.smoothstep(age, 3.16, 3.55)) -
+      0.057 * Math.sin(kick * 33) * Math.exp(-kick * 9);
+  } else {
+    look += axis("ArrowLeft", "ArrowRight") * dt * 1.96;
+    up = T.MathUtils.clamp(
+      up + axis("ArrowUp", "ArrowDown") * dt * 1.39,
+      -1.4,
+      1.45,
+    );
+  }
   const damp = (a, b, k = 9) => T.MathUtils.damp(a, b, k, dt);
   yaw = damp(yaw, look, 13);
   pitch = damp(pitch, up, 13);
   const f = axis("KeyW", "KeyS") + (stick?.v || 0),
     s = axis("KeyD", "KeyA") + (stick?.u || 0),
-    speed = 1.58 / Math.max(1, Math.hypot(f, s));
+    speed = locked
+      ? 0
+      : (keys.has("ShiftLeft") || keys.has("ShiftRight") ? 2.88 : 1.58) /
+        Math.max(1, Math.hypot(f, s));
   vx = damp(vx, (s * Math.cos(yaw) - f * Math.sin(yaw)) * speed);
   vz = damp(vz, (-s * Math.sin(yaw) - f * Math.cos(yaw)) * speed);
   const oldX = x,
     oldZ = z;
-  if (stage === 0 && open(x + vx * dt, z)) x += vx * dt;
-  if (stage === 0 && open(x, z + vz * dt)) z += vz * dt;
-  walk = damp(walk, stage === 0 ? Math.hypot(vx, vz) : 0);
-  step += walk * dt * 5.3;
+  if (!locked && stage < 2 && open(x + vx * dt, z)) x += vx * dt;
+  if (!locked && stage < 2 && open(x, z + vz * dt)) z += vz * dt;
+  walk = damp(
+    walk,
+    !locked && stage < 2
+      ? Math.hypot(x - oldX, z - oldZ) / Math.max(dt, 0.001)
+      : 0,
+  );
+  step += Math.min(2.13, walk) * dt * 5.3;
   camera.position.set(
     x + 0.017 * Math.sin(t * 0.73) + walk * 0.016 * Math.sin(step),
     1.22 + 0.012 * Math.sin(t * 1.8) + walk * 0.018 * Math.sin(step * 2),
@@ -227,14 +282,24 @@ function render(now) {
     .set(0, -0.14, -1)
     .applyQuaternion(camera.quaternion)
     .add(camera.position);
-  strike(t);
+  failure(t, stage === 0);
+  if (stage === 0) {
+    strike(t);
+
+    if (t > breathAt) {
+      play("breath", null, 0.62);
+      breathAt = t + 14 + Math.random() * 24;
+    }
+  } else strike(t, false);
+  answer(stage === 1 ? age : -1);
+
   moon.intensity = 10.8 + flash.value * 36;
   const call = stage === 0 && t % 3.7 < 1.21;
   phone.intensity = call ? 0.048 + 0.019 * Math.sin(t * 30) : 0;
   if (ring) ring.gain.setTargetAtTime(call ? 0.017 : 0, ctx.currentTime, 0.04);
   if (
     stage === 1 &&
-    age > 2 &&
+    age > release &&
     Math.cos(yaw) < -0.88 &&
     pitch < 0.22 &&
     pitch > -0.82
@@ -249,7 +314,9 @@ function render(now) {
     Math.hypot(x - oldX, z - oldZ),
     stage === 0,
   );
-  animateCrawler(stage === 2 ? elapsed : -1, passing);
+  const { pass, inSight } = encounter(camera, t, stage, elapsed, passing);
+  whine?.(inSight);
+  animateCrawler(pass);
   if (stage === 2 && elapsed > 4.1) stage = 3;
   signal.value =
     stage === 3
@@ -264,15 +331,19 @@ function render(now) {
       : stage === 2
         ? ""
         : stage === 1
-          ? age < 2
-            ? "“I can see you.”"
-            : "“Behind you. By the floor.”"
+          ? age < 1.1
+            ? ""
+            : age < 3.25
+              ? "“I can hear you.”"
+              : age < release + 3
+                ? ""
+                : "“Behind you. By the floor.”"
           : near()
             ? (touch ? "USE" : "[ E ]") + "  ANSWER PHONE"
             : !active && t < 4
               ? touch
                 ? "LEFT MOVE   /   RIGHT LOOK"
-                : "WASD  MOVE    CLICK TO CAPTURE MOUSE    M  SOUND"
+                : "WASD MOVE   SHIFT RUN   N NIGHT VISION   M SOUND   CLICK TO LOOK"
               : t < 9 || (active && t < 14)
                 ? "Answer the phone at D7"
                 : "";
@@ -290,7 +361,7 @@ function render(now) {
         "▮".repeat(4 + Math.floor(Math.random() * 4)) +
         "\nR " +
         "▮".repeat(4 + Math.floor(Math.random() * 4))
-      : "MUTED";
+      : "MUTED  [M]";
   post.draw(scene, camera, dt);
   if (!firstFrame) {
     firstFrame = true;
