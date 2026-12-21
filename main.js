@@ -1,3 +1,5 @@
+import { open } from "./floor.js";
+import { sightings } from "./sightings.js";
 import { createCrawler } from "./crawler.js";
 import * as T from "three";
 import { office } from "./office.js";
@@ -29,6 +31,7 @@ const phone = new T.PointLight(0xff6a27, 0, 0.68);
 phone.position.set(-0.6, 1.08, 0.31);
 scene.add(phone);
 const animateCrawler = createCrawler(scene);
+const glimpse = sightings(open);
 const target = new T.WebGLRenderTarget(1, 1, { type: T.HalfFloatType });
 const post = new T.Scene(),
   flat = new T.OrthographicCamera(-1, 1, 1, -1, 0, 1);
@@ -177,29 +180,6 @@ canvas.onlostpointercapture = (e) => {
   if (stick?.id === e.pointerId) stick = null;
   if (drag?.id === e.pointerId) drag = null;
 };
-function open(x, z) {
-  if (Math.abs(Math.abs(x) - 2.09) < 0.82 && Math.abs(z - 3.44) < 0.53)
-    return false;
-
-  if (
-    Math.abs(x) > 7.57 ||
-    Math.abs(z) > 7.5 ||
-    (x > 1 && x < 1.84 && Math.abs(z) < 0.58)
-  )
-    return false;
-  for (const row of [0, -3.7, 5.6])
-    for (let i = -2; i <= 2; i++) {
-      let dx = x - i * 2.86,
-        dz = z - row;
-      if (
-        (Math.abs(dx) < 1.38 && dz > -0.65 && dz < 0.62) ||
-        (Math.abs(dx + 1.17) < 0.21 && dz > -0.6 && dz < 1.12) ||
-        Math.hypot(dx - 0.52, dz - 0.92) < 0.5
-      )
-        return false;
-    }
-  return true;
-}
 let last = performance.now(),
   previousMessage;
 const axis = (a, b) => Number(keys.has(a)) - Number(keys.has(b));
@@ -241,6 +221,8 @@ function render(now) {
     speed = 1.58 / Math.max(1, Math.hypot(f, s));
   vx = damp(vx, (s * Math.cos(yaw) - f * Math.sin(yaw)) * speed);
   vz = damp(vz, (-s * Math.sin(yaw) - f * Math.cos(yaw)) * speed);
+  const oldX = x,
+    oldZ = z;
   if (stage === 0 && open(x + vx * dt, z)) x += vx * dt;
   if (stage === 0 && open(x, z + vz * dt)) z += vz * dt;
   walk = damp(walk, stage === 0 ? Math.hypot(vx, vz) : 0);
@@ -281,7 +263,13 @@ function render(now) {
     since = t;
   }
   const elapsed = t - since;
-  animateCrawler(stage === 2 ? elapsed : -1);
+  const passing = glimpse(
+    camera,
+    dt,
+    Math.hypot(x - oldX, z - oldZ),
+    stage === 0,
+  );
+  animateCrawler(stage === 2 ? elapsed : -1, passing);
   if (stage === 2 && elapsed > 4.1) stage = 3;
   signal.value =
     stage === 3
