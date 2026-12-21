@@ -85,16 +85,16 @@ export function storm(scene, time, flash, floor, viewport, play) {
   sky.position.set(0, 2.96, -0.3);
   sky.renderOrder = 1;
   scene.add(sky);
-  water(scene, time, flash, floor);
+  const reflection = water(scene, time, flash, floor);
   rain(scene, time, flash, viewport, field);
-  return lightning(scene, flash, origin, play);
+  return { strike: lightning(scene, flash, origin, play), reflection };
 }
 
 function water(scene, time, flash, floor) {
   const shader = Reflector.ReflectorShader;
   const mirror = new Reflector(new T.PlaneGeometry(16, 16), {
-    textureWidth: 1280,
-    textureHeight: 768,
+    textureWidth: 1,
+    textureHeight: 1,
     multisample: 4,
     clipBias: 0.001,
     shader: {
@@ -159,4 +159,5 @@ function water(scene, time, flash, floor) {
   reflectionGate(mirror);
   mirror.rotation.x = -Math.PI / 2;
   scene.add(mirror);
+  return reflection;
 }

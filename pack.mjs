@@ -8,7 +8,10 @@ const packs = [
   ["weather", ["anvil.bin", "rain.bin"]],
   ["office", ["office.sh.bin", "d7.sh.bin"]],
 ];
-if (existsSync("private/motion.bin")) packs[1][1].push("private/motion.bin");
+if (existsSync("private/motion.bin")) {
+  packs[1][1].push("private/motion.bin");
+  if (existsSync("private/seat.bin")) packs[1][1].push("private/seat.bin");
+}
 for (const id of [
   "room",
   "line",

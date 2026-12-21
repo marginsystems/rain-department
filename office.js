@@ -1,3 +1,4 @@
+import { archives } from "./records.js";
 import { partitionFinishes, partitions } from "./partitions.js";
 import { peripherals } from "./peripherals.js";
 import * as T from "three";
@@ -70,6 +71,10 @@ export function office(scene, mapsBaked, time, flash) {
     rod = new T.CylinderGeometry(1, 1, 1, 14);
   const handset = new T.Group();
   scene.add(handset);
+  const swivel = new T.Group();
+  swivel.position.set(6.24, 0, 0.92);
+  scene.add(swivel);
+  let rotating = false;
   let moving = false;
   let ox = 0,
     oz = 0;
@@ -80,6 +85,14 @@ export function office(scene, mapsBaked, time, flash) {
     o.scale.set(w, h, d);
     o.rotation.set(rx, ry, rz, "YXZ");
     o.updateMatrix();
+    if (rotating) {
+      const part = new T.Mesh(g, m);
+      part.applyMatrix4(o.matrix);
+      part.position.sub(swivel.position);
+      part.castShadow = part.receiveShadow = true;
+      swivel.add(part);
+      return;
+    }
     if (moving) {
       const mesh = new T.Mesh(g, m);
       mesh.applyMatrix4(o.matrix);
@@ -114,7 +127,7 @@ export function office(scene, mapsBaked, time, flash) {
     ivory,
     black,
   });
-  function print(x, y, z, w, h, title, paper = false, angle = 0) {
+  function print(x, y, z, w, h, title, paper = false, angle = 0, wall = false) {
     const map = canvas(384, Math.round((384 * h) / w), (c) => {
       const H = c.canvas.height;
       c.fillStyle = paper
@@ -170,7 +183,7 @@ export function office(scene, mapsBaked, time, flash) {
     const stock = new T.MeshStandardMaterial({ map });
     box(x, y, z, w, h, 0.004, stock, 0, 0, angle);
     // The aisle-facing holder reuses the interior station plate and material.
-    if (!paper) {
+    if (!paper && !wall) {
       box(-1.204, 1.64, 0.68, 0.008, 0.119, 0.342, steel);
       box(-1.2095, 1.64, 0.68, w, h, 0.004, stock, -Math.PI / 2);
     }
@@ -307,7 +320,8 @@ export function office(scene, mapsBaked, time, flash) {
   }
   const finishes = partitionFinishes(canvas, maps[1]);
   function station(x, z, id) {
-    const alternate = x === -2.86 && z === 0;
+    const number = Number(id.slice(1));
+    const alternate = (x === -2.86 && z === 0) || [1, 4, 12].includes(number);
     if (x || z || !mapsBaked)
       for (const [u, v, w, d] of [
         [-0.59, 0.14, 0.54, 0.44],
@@ -330,8 +344,82 @@ export function office(scene, mapsBaked, time, flash) {
     ox = x;
     oz = z;
     partitions({ box, soft, ball, steel, black, receiver, finishes }, id);
-    print(-0.96, 1.913, -0.411, 0.32, 0.097, id + " | OPS");
+    const dept = number < 5 ? "INTAKE" : number < 10 ? "OPS" : "CLAIMS";
+    print(-0.96, 1.913, -0.411, 0.32, 0.097, id + " | " + dept);
+    if (number !== 7) {
+      const plaque = canvas(512, 128, (c) => {
+        c.fillStyle = "#202226";
+        c.fillRect(0, 0, 512, 128);
+        c.fillStyle = "#e6e2d0";
+        c.font = "bold 85px monospace";
+        c.fillText(id, 20, 95);
+        c.font = "bold 36px monospace";
+        c.fillText(dept, 218, 76);
+      });
+      box(
+        0.66,
+        1.803,
+        -0.527,
+        0.73,
+        0.18,
+        0.012,
+        new T.MeshStandardMaterial({ map: plaque }),
+        Math.PI,
+      );
+
+      const spine = [0x844439, 0x39506a, 0x425a49][number % 3];
+      // Distinct aisle-facing bulletin boards, hanging files and routing stripes.
+      box(0, 1.805, -0.502, 2.33, 0.138, 0.016, spine);
+      if (number % 3 === 0) {
+        soft(0, 1.27, -0.525, 1.56, 0.78, 0.042, steel, 0.014);
+        box(0, 1.27, -0.551, 1.5, 0.72, 0.018, 0x805c3c);
+        for (let j = -2; j <= 2; j++) {
+          const y = 1.27 + 0.123 * Math.sin(j * 4 + number);
+          box(
+            0.257 * j,
+            y,
+            -0.566,
+            0.222,
+            0.332,
+            0.006,
+            j === 1 ? 0xcabe8a : ivory,
+            0,
+            0,
+            0.17 * Math.sin(j * 9),
+          );
+          ball(0.257 * j, y + 0.126, -0.573, 0.013, 0.013, 0.013, spine);
+          for (let k = 0; k < 7; k++)
+            box(
+              0.257 * j,
+              y + 0.081 - k * 0.026,
+              -0.571,
+              0.136,
+              0.006,
+              0.002,
+              steel,
+            );
+        }
+      } else if (number % 3 === 1) {
+        for (let j = 0; j < 3; j++) {
+          box(-0.58, 1.04 + j * 0.19, -0.54, 0.42, 0.22, 0.095, black);
+          box(-0.58, 1.102 + j * 0.19, -0.563, 0.37, 0.2, 0.032, ivory);
+          box(-0.58, 1.04 + j * 0.19, -0.597, 0.415, 0.132, 0.008, steel);
+        }
+      } else {
+        for (let j = 0; j < 4; j++)
+          box(0.72 - j * 0.106, 1.18, -0.504, 0.035, 1.04, 0.017, spine);
+      }
+      if (number % 2 === 0) {
+        box(-1.009, 1.51, 0.078, 0.264, 0.038, 0.903, steel);
+        for (let k = 0; k < 4 + (number % 4); k++) {
+          const zz = -0.29 + k * 0.103;
+          box(-1.015, 1.673, zz, 0.212, 0.287, 0.094, k % 2 ? spine : black);
+          box(-0.907, 1.68, zz, 0.006, 0.135, 0.048, ivory);
+        }
+      }
+    }
     for (let i of [-3, -2, 1, 2, 3]) {
+      if (number !== 7 && (number + i) % 3 === 0) continue;
       let px = i * 0.29 + rand() * 0.062,
         py = 1.54 + rand() * 0.18 + (i === -2 || i === 3 ? 0.062 : 0);
       print(
@@ -453,11 +541,11 @@ export function office(scene, mapsBaked, time, flash) {
         box(-0.69 + k * 0.005, 0.934, 0.057, 0.002, 0.001, 0.024, black);
       for (const sign of [-1, 1]) {
         const center = 0.135 + sign * 0.099;
-        soft(-0.674, 0.858, center, 0.078, 0.004, 0.079, 0x555951, 0.001);
+        soft(-0.674, 0.858, center, 0.076, 0.032, 0.077, 0x555951, 0.015);
         for (let j = 0; j < 12; j++)
           tube(
             -0.674 + 0.02 * Math.sin(j * 0.524),
-            0.844,
+            0.842,
             center + 0.02 * Math.cos(j * 0.524),
             0.002,
             0.003,
@@ -584,25 +672,100 @@ export function office(scene, mapsBaked, time, flash) {
         black,
       );
     }
-    soft(cx, 0.472, cz, 0.49, 0.102, 0.47, wet(navy, "vinyl"), 0.048, 1.03);
-    soft(
-      cx + 0.211,
-      0.783,
-      cz + 0.13,
+    const yaw = [
+      -0.54, 0.24, -0.16, 0.68, -0.32, 0.59, 0, 1.03, 0, -0.27, 0.21, -0.53,
+      0.63, -0.11, 0.44,
+    ][number];
+    const vinyl = wet(
+      [mat(0x653733, 1), navy, mat(0x263333, 1), mat(0x656153, 1)][
+        number === 7 ? 1 : number % 4
+      ],
+      "vinyl",
+    );
+    const chair = (u, y, v, w, h, d, m, r = 0.012, tilt = 0) =>
+      soft(
+        cx + u * Math.cos(yaw) + v * Math.sin(yaw),
+        y,
+        cz + v * Math.cos(yaw) - u * Math.sin(yaw),
+        w,
+        h,
+        d,
+        m,
+        r,
+        yaw,
+        tilt,
+      );
+    rotating = number === 9;
+    chair(0, 0.472, 0, 0.49, 0.102, 0.47, vinyl, 0.048);
+    const tall = number % 3 === 0 && number !== 6;
+    chair(
+      0,
+      tall ? 0.865 : 0.783,
+      0.247,
       0.482,
-      0.505,
+      tall ? 0.675 : 0.505,
       0.111,
-      wet(navy, "vinyl"),
+      vinyl,
       0.055,
-      1.03,
       0.13,
     );
-    box(cx + 0.27, 0.614, cz + 0.17, 0.075, 0.39, 0.049, black, 1.03);
+    chair(0, 0.614, 0.312, 0.075, 0.39, 0.049, black);
+    if (tall) chair(0, 1.193, 0.268, 0.332, 0.147, 0.124, vinyl, 0.046);
+    if (number % 2 === 0 && number !== 8 && number !== 6)
+      for (const side of [-1, 1]) {
+        chair(side * 0.262, 0.561, 0, 0.034, 0.213, 0.058, steel);
+        chair(side * 0.262, 0.675, 0, 0.072, 0.046, 0.329, black, 0.019);
+      }
+    if (number % 4 === 1)
+      for (const y of [0.713, 0.782, 0.851])
+        chair(0, y, 0.305, 0.407, 0.016, 0.023, black, 0.006);
+    rotating = false;
   }
   for (let z of [0, -3.7, 5.6])
     for (let i = -2; i <= 2; i++)
       station(i * 2.86, z, "D" + (7 + i + (z === 0 ? 0 : z > 0 ? 5 : -5)));
   ox = oz = 0;
+  archives({
+    box,
+    soft,
+    tube,
+    steel,
+    black,
+    ivory,
+    mat,
+    sign: (...args) => print(...args, false, 0, true),
+  });
+  const folder = new T.Mesh(
+    new RoundedBoxGeometry(0.398, 0.042, 0.286, 1, 0.006),
+    mat(0xcf9036, 1),
+  );
+  folder.position.set(0, 1.047, -7.284);
+  folder.rotation.y = -0.11;
+  const stamp = canvas(512, 320, (c) => {
+    c.fillStyle = "#e5dcbf";
+    c.fillRect(0, 0, 512, 320);
+    c.fillStyle = "#222526";
+    c.fillRect(0, 0, 512, 62);
+    c.fillStyle = "#f4ecd4";
+    c.font = "bold 32px monospace";
+    c.fillText("RECORDS    /    D8", 24, 42);
+    c.fillStyle = "#242122";
+    c.font = "bold 98px monospace";
+    c.fillText("0614", 24, 174);
+    c.font = "bold 27px monospace";
+    c.fillText("INCIDENT    01:27:05", 24, 221);
+    for (let i = 0; i < 70; i++) c.fillRect(24 + 5 * i, 240, 1 + (i % 4), 46);
+    c.fillStyle = "#852c22";
+    c.fillRect(417, 67, 83, 253);
+  });
+  const tab = new T.Mesh(
+    new T.PlaneGeometry(0.23, 0.144),
+    new T.MeshStandardMaterial({ map: stamp }),
+  );
+  tab.position.set(-0.044, 0.0215, 0.017);
+  tab.rotation.x = -Math.PI / 2;
+  folder.add(tab);
+  scene.add(folder);
   for (const x of [-2.4, -1.78, 1.78, 2.4]) cabinet(x, 3.44, 5, 0.61);
   cabinet(1.45, 0.008, 5, 0.435);
   for (let i = 0; i < 3; i++)
@@ -700,5 +863,5 @@ export function office(scene, mapsBaked, time, flash) {
       else item.color.setHex(0x11161a);
     }
   }
-  return { fixtures, handset, cutPower };
+  return { fixtures, handset, cutPower, swivel, folder };
 }

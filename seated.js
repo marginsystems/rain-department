@@ -1,16 +1,14 @@
 import * as T from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 
-// Station D7. The chair back points along local +Z, toward the aisle.
-export function seated(scene, play) {
-  const body = new T.Group(),
-    head = new T.Group();
-  body.position.set(0.52, 0.523, 0.92);
-  body.rotation.y = 1.03;
-  body.visible = false;
+// Asset-free clones can run without the private Mixamo vertex stream.
+function fallback(body) {
+  const head = new T.Group();
+  // Only this procedural rig is seat-relative. chair_pose.py exports Y-up
+  // floor-relative positions with the hips already at 0.616 m.
+  body.position.y = 0.523;
   head.position.set(0, 0.581, -0.093);
   body.add(head);
-  scene.add(body);
   const suit = 0x262b33,
     cloth = 0x454b51,
     porcelain = 0xb9b5a6,
@@ -124,60 +122,60 @@ export function seated(scene, play) {
   });
   for (const [parent, shapes] of pieces)
     parent.add(new T.Mesh(mergeGeometries(shapes), material));
-  const screen = new T.Vector3();
-  let armed = false,
-    seen = 0,
-    turn,
-    angle,
-    goneAt;
-  return (camera, t, dt, x, z, oldX, oldZ) => {
-    if (goneAt !== undefined) return t - goneAt < 0.075 ? 0.08 : 1;
-    camera.updateMatrixWorld();
-    screen.set(0.44, 1.21, 0.87).project(camera);
-    const onScreen =
-      screen.z > 0 &&
-      screen.z < 1 &&
-      Math.abs(screen.x) < 1 &&
-      Math.abs(screen.y) < 1;
-    const distance = Math.hypot(x - 0.52, z - 0.92);
-    if (!armed) {
-      if (onScreen || distance < 0.85) return 1;
-      armed = body.visible = true;
-    }
-    // Restrict activation to the unobstructed aisle in front of this station.
+  return (angle) =>
+    head.rotation.set(0.18 * (1 - angle / Math.PI), angle, 0, "YXZ");
+}
+
+export function seated(scene, play, mannequin) {
+  const body = new T.Group();
+  const turnHead = mannequin?.(body, true) ?? fallback(body);
+  turnHead(0);
+  body.visible = false;
+  scene.add(body);
+  const direction = new T.Vector3();
+  let firstSeen, turn, gone, targetAngle;
+  return (camera, age, x, z, oldX, oldZ) => {
+    if (age < 30) return 1;
+    if (gone !== undefined) return age - gone < 0.075 ? 0.08 : 1;
     if (turn === undefined) {
-      head.rotation.x = 0.22;
-      const clear = x > -1.1 && x < 1.34 && z > 1.16 && z < 4.8;
-      if (clear && onScreen) {
-        seen += dt;
-        if (
-          seen > 0.18 &&
-          distance < 2.25 &&
-          distance < Math.hypot(oldX - 0.52, oldZ - 0.92)
-        ) {
-          turn = t;
-          angle =
-            Math.PI +
-            T.MathUtils.clamp(
-              Math.atan2(x - 0.44, z - 0.87) - body.rotation.y,
-              -1.48,
-              0.8,
-            );
-        }
-      } else seen = 0;
-      return 1;
+      // Both D6 and D8 face -Z. Confine the sightline to their open aisles.
+      const seatX = x < 0 ? -2.34 : 3.38;
+      const dx = x - seatX,
+        dz = z - 0.92;
+      const distance = Math.hypot(dx, dz);
+      const step = Math.hypot(x - oldX, z - oldZ);
+      camera.getWorldDirection(direction);
+      const behind =
+        dz > 0.42 &&
+        dz < 3.65 &&
+        Math.abs(dx) < Math.min(0.87, dz * 0.62) &&
+        -(direction.x * dx + direction.z * dz) > 0.86 * distance;
+      const advancing = step > 0.0001 && oldZ - z > 0.62 * step;
+      if (!body.visible) {
+        if (!behind || !advancing || distance < 1.38) return 1;
+        body.position.set(seatX, body.position.y, 0.92);
+        firstSeen = age;
+        body.visible = true;
+      }
+      if (!behind || Math.abs(x - body.position.x) > 0.9) {
+        body.visible = false;
+        gone = age - 0.1;
+        return 1;
+      }
+      // A brief signal dropout conceals the empty-to-occupied transition.
+      if (age - firstSeen < 0.085) return 0;
+      if (!advancing || distance > 1.86 || age - firstSeen < 0.24) return 1;
+      turn = age;
+      targetAngle = Math.PI + Math.atan2(dx, dz);
     }
-    const age = t - turn;
-    const u = T.MathUtils.smoothstep(age, 0, 0.42);
-    head.rotation.set(
-      0.22 * (1 - u),
-      Math.PI * u + (angle - Math.PI) * T.MathUtils.smoothstep(age, 0.39, 0.57),
-      -0.21 * u,
-      "YXZ",
+    const elapsed = age - turn;
+    turnHead(
+      Math.PI * T.MathUtils.smoothstep(elapsed, 0, 0.38) +
+        (targetAngle - Math.PI) * T.MathUtils.smoothstep(elapsed, 0.36, 0.54),
     );
-    if (age < 0.71) return 1;
+    if (elapsed < 0.71) return 1;
     body.visible = false;
-    goneAt = t;
+    gone = age;
     play("snap", body.position, 0.62);
     play("breath", body.position, 0.45);
     return 0.08;

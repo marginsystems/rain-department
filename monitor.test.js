@@ -5,7 +5,8 @@ import { lightning, monitorFlash } from "./discharge.js";
 
 test("only the first visible approach plays the CRT, independent of strikes", () => {
   const scene = new Scene();
-  const tick = monitorFlash(scene);
+  const cues = [];
+  const tick = monitorFlash(scene, (...cue) => cues.push(cue));
   const [screen, spill] = scene.children;
   const camera = new PerspectiveCamera(75, 1.8, 0.035, 38);
   camera.position.set(-0.59, 1.22, 2);
@@ -17,8 +18,10 @@ test("only the first visible approach plays the CRT, independent of strikes", ()
   camera.rotateY(Math.PI);
   approach(3);
   assert.equal(screen.visible, false);
+  assert.equal(cues.length, 0);
   camera.lookAt(screen.position);
   approach(4);
+  assert.deepEqual(cues, [["static", screen.position, 0.55]]);
   assert.equal(screen.visible, true);
   assert.ok(spill.intensity > 0);
   // Picking up immediately should still let the phosphor fade to black.
@@ -32,6 +35,7 @@ test("only the first visible approach plays the CRT, independent of strikes", ()
   );
   strike(12);
   approach(14);
+  assert.equal(cues.length, 1);
   assert.equal(screen.visible, false);
   assert.equal(spill.intensity, 0);
   assert.equal(scene.children.filter((o) => o.isPointLight).length, 1);

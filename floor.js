@@ -1,4 +1,6 @@
+import { storage } from "./records.js";
 export function open(x, z) {
+  if (storage(x, z)) return false;
   if (Math.abs(Math.abs(x) - 2.09) < 0.82 && Math.abs(z - 3.44) < 0.53)
     return false;
 

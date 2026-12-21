@@ -49,3 +49,33 @@ test("left hand arrives from the left, maintains grip through slam and withdraws
   assert.equal(hand.visible, false);
   assert.deepEqual(sounds, ["lift", "line", "slam"]);
 });
+
+test("the upper and lower sleeve stay joined through every pickup frame", (t) => {
+  const ctx = new Proxy({}, { get: () => () => {} });
+  globalThis.document = { createElement: () => ({ getContext: () => ctx }) };
+  t.after(() => delete globalThis.document);
+  const scene = new T.Scene(),
+    receiver = new T.Group();
+  receiver.position.set(-0.674, 0.91, 0.135);
+  scene.add(receiver);
+  const tick = pickup(scene, receiver, () => {});
+  const [, hand, lower, upper, joint, shoulder] = scene.children;
+  for (let i = 0; i < 120; i++) {
+    const time = i / 30;
+    const eye = new T.Vector3(-0.39, 1.22, 1.37).lerp(
+      new T.Vector3(-0.55, 1.22, 0.83),
+      T.MathUtils.smoothstep(time, 0, 0.49),
+    );
+    tick(time, eye);
+    const end = (m, z) => m.localToWorld(new T.Vector3(0, 0, z));
+    assert.ok(end(lower, -0.5).distanceTo(joint.position) < 0.0001);
+    assert.ok(end(upper, 0.5).distanceTo(joint.position) < 0.0001);
+    assert.ok(end(upper, -0.5).distanceTo(shoulder.position) < 0.0001);
+    assert.ok(
+      end(lower, 0.5).distanceTo(
+        hand.localToWorld(new T.Vector3(-0.087, 0.036, 0.041)),
+      ) < 0.0001,
+    );
+    assert.equal(upper.visible, time < release);
+  }
+});

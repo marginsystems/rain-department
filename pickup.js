@@ -1,3 +1,4 @@
+import { grain } from "./surface.js";
 import { leftHand } from "./left-hand.js";
 import * as T from "three";
 const v = (...args) => new T.Vector3(...args);
@@ -6,29 +7,29 @@ export function pickup(scene, receiver, play) {
   const rest = receiver.position.clone();
   const glove = new T.Group();
   scene.add(glove);
-  const skin = new T.MeshStandardMaterial({ color: 0x514e48, roughness: 0.58 });
+  const grainMaps = grain();
+  const skin = new T.MeshStandardMaterial({
+    ...grainMaps,
+    color: 0x3d3832,
+    roughness: 0.61,
+  });
   const fabric = new T.MeshStandardMaterial({
-    color: 0x1f2c37,
-    roughness: 0.91,
+    ...grain(true),
+    color: 0x253240,
+    roughness: 1,
+  });
+  // Give only the moving receiver a fine moulded surface. The shared office
+  // ivory is also used by keyboards, so leave its maps alone.
+  const shell = new T.MeshStandardMaterial({
+    ...grainMaps,
+    color: 0xede9d1,
+    roughness: 0.48,
+    normalScale: new T.Vector2(0.28, 0.28),
+  });
+  receiver.traverse((o) => {
+    if (o.isMesh && o.material.color.getHex() === 0xc2bfa9) o.material = shell;
   });
   const curl = leftHand(glove, skin);
-  const cloth = document.createElement("canvas");
-  cloth.width = cloth.height = 256;
-  const paint = cloth.getContext("2d");
-  for (let y = 0; y < 256; y++)
-    for (let x = 0; x < 256; x++) {
-      const b = Math.floor(
-        112 + Math.random() * 65 + ((x + y) % 4 < 2 ? 49 : 0),
-      );
-      paint.fillStyle = "rgb(" + [b, b, b].join(",") + ")";
-      paint.fillRect(x, y, 1, 1);
-    }
-  const weave = new T.CanvasTexture(cloth);
-  weave.wrapS = weave.wrapT = T.RepeatWrapping;
-  weave.repeat.set(3, 4);
-  weave.anisotropy = 8;
-  fabric.map = fabric.bumpMap = weave;
-  fabric.bumpScale = 0.002;
   const pattern = new T.CylinderGeometry(0.043, 0.077, 1, 48, 64);
   const pos = pattern.attributes.position;
   for (let i = 0; i < pos.count; i++) {
@@ -36,8 +37,8 @@ export function pickup(scene, receiver, play) {
       a = Math.atan2(pos.getX(i), pos.getZ(i));
     const r =
       1 +
-      0.056 * Math.sin(y * 48 + 2 * Math.cos(a * 3)) +
-      0.038 * Math.cos(16 * y + 6 * a) +
+      0.036 * Math.sin(y * 48 + 2 * Math.cos(a * 3)) +
+      0.025 * Math.cos(16 * y + 6 * a) +
       0.024 * Math.sin(y * 103 + a);
     pos.setX(i, pos.getX(i) * r);
     pos.setZ(i, pos.getZ(i) * r);
@@ -46,7 +47,12 @@ export function pickup(scene, receiver, play) {
   pattern.rotateX(Math.PI / 2);
   const sleeve = new T.Mesh(pattern, fabric);
   sleeve.castShadow = sleeve.receiveShadow = true;
-  scene.add(sleeve);
+  const upper = new T.Mesh(pattern.clone().scale(1.23, 1.23, 1), fabric);
+  const joint = new T.Mesh(new T.SphereGeometry(0.076, 32, 20), fabric);
+  const shoulder = new T.Mesh(new T.SphereGeometry(0.084, 32, 20), fabric);
+  upper.castShadow = joint.castShadow = shoulder.castShadow = true;
+  upper.receiveShadow = joint.receiveShadow = shoulder.receiveShadow = true;
+  scene.add(sleeve, upper, joint, shoulder);
   const band = new T.Mesh(
     new T.CylinderGeometry(0.049, 0.052, 0.052, 40),
     skin,
@@ -56,8 +62,6 @@ export function pickup(scene, receiver, play) {
   const trim = new T.Mesh(new T.TorusGeometry(0.05, 0.0016, 8, 48), fabric);
   trim.position.z = 0.021;
   band.add(trim);
-  skin.bumpMap = weave;
-  skin.bumpScale = 0.00032;
 
   const cord = new T.Mesh(
     new T.BufferGeometry(),
@@ -140,8 +144,13 @@ export function pickup(scene, receiver, play) {
   tag.position.set(-0.545, 0.871, 0.043);
   scene.add(tag);
   let previous = -1;
-  return (t) => {
-    glove.visible = sleeve.visible = t >= 0 && t < release;
+  return (t, eye = v(-0.55, 1.22, 0.83)) => {
+    upper.visible =
+      shoulder.visible =
+      joint.visible =
+      glove.visible =
+      sleeve.visible =
+        t >= 0 && t < release;
     if (t < 0 || previous >= release) return;
     for (const [at, id, level] of [
       [0.68, "lift", 0.54],
@@ -152,35 +161,49 @@ export function pickup(scene, receiver, play) {
         play(id, id === "line" ? null : rest, level);
     previous = t;
     const smooth = (a, b) => T.MathUtils.smoothstep(t, a, b);
-    const reach = smooth(0.19, 0.57) - smooth(3.69, release);
+    const reach = smooth(0.245, 0.565) - smooth(3.65, release);
     const grip = smooth(0.51, 0.68) - smooth(3.56, 3.72);
     const lift = smooth(0.68, 1.13) * (1 - Math.pow(smooth(3.18, 3.56), 2));
     const arc = Math.sin(lift * Math.PI);
-    receiver.position.copy(rest).lerp(v(-0.78, 1.165, 0.81), lift);
-    receiver.position.y += arc * 0.12;
-    receiver.rotation.set(lift * 1.23, 0, lift * 1.39, "YXZ");
+    receiver.position.copy(rest).lerp(v(-0.765, 1.147, 0.873), lift);
+    receiver.position.y += arc * 0.106;
+    receiver.position.x -= arc * 0.047;
+    receiver.rotation.set(lift * 0.92, -0.11 * arc, lift * 1.49, "YXZ");
     // Approach from outside the left edge. Clear the cradle before curling.
     const away = 1 - reach;
-    glove.position.copy(receiver.position);
-    glove.position.x -= 0.36 * away;
-    glove.position.z += 0.68 * away;
-    glove.position.y +=
-      0.034 * (1 - grip) + 0.108 * Math.sin(reach * Math.PI) - 0.12 * away;
+    // Start below the frame on the player's left even on an oblique approach.
+    glove.position
+      .copy(receiver.position)
+      .lerp(eye.clone().add(v(-0.235, -0.49, -0.13)), away);
+    glove.position.y += 0.028 * (1 - grip) + 0.14 * Math.sin(reach * Math.PI);
+    glove.position.x -= 0.078 * Math.sin(reach * Math.PI);
     glove.quaternion.copy(receiver.quaternion);
-    glove.rotateY(0.52 * away);
-    glove.rotateZ(0.15 * away);
+    glove.rotateY(0.94 * away);
+    glove.rotateZ(0.18 * away);
     curl(grip);
     const wrist = glove.localToWorld(v(-0.087, 0.036, 0.041));
-    const direction = v(-0.46, 0.004, 0.64)
-      .lerp(v(-0.18, -0.47, 0.14), lift)
-      .normalize();
-    const elbow = wrist.clone().addScaledVector(direction, 0.5);
-    sleeve.position.copy(wrist).lerp(elbow, 0.5);
-    sleeve.scale.z = 0.5;
-    band.position.z = 0.46;
-    band.scale.z = 2;
-    sleeve.lookAt(wrist);
-
+    const shoulderAnchor = shoulder.position
+      .copy(eye)
+      .add(v(-0.225, -0.245, -0.027));
+    const axis = wrist.clone().sub(shoulderAnchor);
+    const half = axis.length() / 2;
+    axis.normalize();
+    // Two-link arm. Project the outward/downward elbow pole onto the bend plane.
+    const pole = v(-0.91, -0.58, -0.14).lerp(v(-0.41, -1, -0.31), lift);
+    pole.addScaledVector(axis, -pole.dot(axis)).normalize();
+    const elbow = joint.position
+      .copy(shoulderAnchor)
+      .lerp(wrist, 0.5)
+      .addScaledVector(pole, Math.sqrt(Math.max(0, 0.33 ** 2 - half ** 2)));
+    function connect(mesh, a, b) {
+      mesh.position.copy(a).lerp(b, 0.5);
+      mesh.scale.z = a.distanceTo(b);
+      mesh.lookAt(b);
+    }
+    connect(upper, shoulderAnchor, elbow);
+    connect(sleeve, elbow, wrist);
+    band.position.z = 0.5 - 0.009 / sleeve.scale.z;
+    band.scale.z = 1 / sleeve.scale.z;
     wind(lift, t);
   };
 }

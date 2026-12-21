@@ -1,3 +1,5 @@
+import { records } from "./records.js";
+import { mannequin } from "./motion.js";
 import { seated } from "./seated.js";
 import { monitorFlash } from "./discharge.js";
 import { pickup, release } from "./pickup.js";
@@ -22,7 +24,12 @@ scene.fog = new T.FogExp2(0x050810, 0.129);
 const time = { value: 0 },
   flash = { value: 0 };
 const maps = lighting(scene);
-const { fixtures, handset, cutPower } = office(scene, maps, time, flash);
+const { fixtures, handset, cutPower, swivel, folder } = office(
+  scene,
+  maps,
+  time,
+  flash,
+);
 let emit,
   whine,
   callStart,
@@ -32,8 +39,15 @@ const answer = pickup(scene, handset, play),
   encounter = encounters(play),
   failure = failures(fixtures, play);
 const viewport = { value: new T.Vector2() };
-const strike = storm(scene, time, flash, maps.floor, viewport, play);
-let updateMonitor = monitorFlash(scene);
+const { strike, reflection } = storm(
+  scene,
+  time,
+  flash,
+  maps.floor,
+  viewport,
+  play,
+);
+let updateMonitor = monitorFlash(scene, play);
 const moon = new T.SpotLight(0xc9e2f5, 16, 7, 0.99, 0.82, 1.65);
 moon.position.set(-0.23, 2.8, 0.75);
 moon.castShadow = true;
@@ -48,7 +62,9 @@ scene.add(torch, torch.target);
 const phone = new T.PointLight(0xff6a27, 0, 0.68);
 phone.position.set(-0.6, 1.08, 0.31);
 scene.add(phone);
-const chairScare = seated(scene, play);
+const chairScare = seated(scene, play, mannequin);
+const route = records(play, folder);
+let spunAt;
 const animateCrawler = createCrawler(scene);
 const glimpse = sightings(open);
 const signal = { value: 1 };
@@ -57,6 +73,8 @@ onresize = () => {
   renderer.setPixelRatio(devicePixelRatio);
   renderer.setSize(innerWidth, innerHeight);
   viewport.value.set(canvas.width, canvas.height);
+  reflection.samples = Math.min(4, renderer.capabilities.maxSamples);
+  reflection.setSize(canvas.width, canvas.height);
   post.resize(canvas.width, canvas.height);
   camera.aspect = innerWidth / innerHeight;
   camera.fov = Math.max(75, Math.min(90, 120 / camera.aspect));
@@ -127,6 +145,10 @@ function near() {
   );
 }
 function use() {
+  if (stage === 3) {
+    route(camera, time.value, touchInput.matches, true);
+    return;
+  }
   if (stage === 0 && near()) {
     stage = 1;
     $("#use").hidden = true;
@@ -316,7 +338,7 @@ function render(now) {
       breathAt = t + 14 + Math.random() * 24;
     }
   } else strike(t, false);
-  answer(stage === 1 ? age : -1);
+  answer(stage === 1 ? age : -1, camera.position);
 
   moon.intensity = (dark ? 1.35 : 10.8) + flash.value * 36;
   torch.intensity = dark ? (post.night.value ? 1.48 : 0) : 2.03;
@@ -330,7 +352,23 @@ function render(now) {
             flash.value,
         )
       : 1;
-  if (dark) signal.value *= chairScare(camera, t, dt, x, z, oldX, oldZ);
+  if (dark) {
+    signal.value *= chairScare(camera, outageAge, x, z, oldX, oldZ);
+    if (
+      spunAt === undefined &&
+      outageAge > 5 &&
+      z > 1.28 &&
+      Math.hypot(x - 6.24, z - 0.92) < 3.2 &&
+      (x !== oldX || z !== oldZ)
+    ) {
+      spunAt = t;
+      play("lift", swivel.position, 0.33);
+    }
+    if (spunAt !== undefined) {
+      const a = t - spunAt;
+      swivel.rotation.y = 1.15 * (1 - Math.exp(-5 * a) * Math.cos(7 * a));
+    }
+  }
   const call = stage === 0 && t % 3.7 < 1.21;
   phone.intensity = call ? 0.048 + 0.019 * Math.sin(t * 30) : 0;
   if (ring) ring.gain.setTargetAtTime(call ? 0.017 : 0, ctx.currentTime, 0.04);
@@ -355,12 +393,13 @@ function render(now) {
   whine?.(inSight);
   animateCrawler(pass);
   const touch = touchInput.matches;
+  if (dark) $("#use").hidden = false;
   let msg = dark
     ? !post.night.value && outageAge > 0.65 && outageAge < 8
       ? touch
         ? "Tap NV for night vision"
         : "[ N ]  NIGHT VISION"
-      : ""
+      : route(camera, t, touch)
     : stage === 2
       ? ""
       : stage === 1

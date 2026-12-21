@@ -1,7 +1,30 @@
 import assets from "./assets.js";
 import { Vector3 } from "three";
 export function mix(ctx, camera) {
+  // Build the short RF burst before approach so it never waits for an MP3.
   const clips = new Map();
+  const burst = ctx.createBuffer(
+    1,
+    Math.round(ctx.sampleRate * 0.22),
+    ctx.sampleRate,
+  );
+  const samples = burst.getChannelData(0);
+  let previous = 0;
+  for (let i = 0; i < samples.length; i++) {
+    const t = i / ctx.sampleRate;
+    const noise = Math.random() * 2 - 1;
+    const env = Math.min(1, t * 900, (0.22 - t) * 180);
+    const tracking =
+      0.16 +
+      0.49 * Math.exp(-t * 39) +
+      0.24 * Math.exp(-Math.abs(t - 0.17) * 95);
+    samples[i] =
+      env *
+      (tracking * (noise + previous * 0.38) +
+        0.055 * Math.sin(2 * Math.PI * (2480 * t - 1900 * t * t)));
+    previous = noise;
+  }
+  clips.set("static", burst);
   for (const id of [
     "room",
     "line",

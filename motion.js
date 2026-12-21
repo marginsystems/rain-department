@@ -1,11 +1,13 @@
 import * as T from "three";
 // Only include locally baked motion in the finished game. Public clones use IK.
 import assets from "./assets.js";
-export function mannequin(body) {
+export function mannequin(body, sitting = false) {
   const clip = assets["private/motion.bin"];
   if (!clip) return null;
   const { buffer } = clip;
   const [count, indices, frames] = new Uint32Array(buffer, 0, 3);
+  const seat = assets["private/seat.bin"];
+  if (sitting && seat?.byteLength !== 12 + count * 6) return null;
   const g = new T.BufferGeometry();
   g.setIndex(new T.BufferAttribute(new Uint16Array(buffer, 12, indices), 1));
   const weights = new Uint16Array(buffer, 12 + 2 * indices, count);
@@ -31,6 +33,29 @@ export function mannequin(body) {
   const mesh = new T.Mesh(g, skin);
   mesh.frustumCulled = false;
   body.add(mesh);
+  if (sitting) {
+    const pivot = new T.Vector3().fromArray(
+      new Float32Array(seat.buffer, 0, 3),
+    );
+    const rest = new Int16Array(seat.buffer, 12);
+    const point = new T.Vector3();
+    return (angle) => {
+      for (let i = 0; i < count; i++) {
+        if (angle && !weights[i]) continue;
+        point
+          .fromArray(rest, 3 * i)
+          .multiplyScalar(0.0001)
+          .sub(pivot);
+        // Rotate through the neck weights instead of collapsing them at 180°.
+        point
+          .applyAxisAngle(T.Object3D.DEFAULT_UP, (angle * weights[i]) / 1024)
+          .add(pivot);
+        position.setXYZ(i, point.x, point.y, point.z);
+      }
+      position.needsUpdate = true;
+      g.computeVertexNormals();
+    };
+  }
   return (distance, glance) => {
     const f = (distance / (0.878 * 1.22)) * frames;
     const a = Math.floor(f) % frames,

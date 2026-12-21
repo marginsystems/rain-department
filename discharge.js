@@ -92,7 +92,7 @@ export function lightning(scene, flash, origin, play) {
 
 // The CRT has its own one-shot clock. Lightning can strike the case again
 // without ever playing the image a second time.
-export function monitorFlash(scene) {
+export function monitorFlash(scene, play) {
   const age = { value: 1 };
   const crt = new T.Mesh(
     new T.PlaneGeometry(0.343, 0.241),
@@ -106,14 +106,24 @@ export function monitorFlash(scene) {
  q.x+=.059*(rnd(vec2(floor(q.y*16.),frame))-.5);
  q.y/=max(.012,1.-smoothstep(.34,.45,age));
  float noise=rnd(floor(q*vec2(205.,140.))+frame);
- float face=length((q-vec2(.04,.08))*vec2(5.,3.1));
- float shoulder=length((q+vec2(.02,.57))*vec2(2.,3.));
- float shape=1.-smoothstep(.96,1.,min(face,shoulder));
- float mask=shape*(.022+.19*max(0.,-q.x)*4.)+.17*exp(-abs(face-.94)*17.);
- float phosphor=mix(.84,mask,shape)+.24*noise;
- phosphor*=.77+.23*cos(q.y*360.);
+ // The tracking error clears just long enough for the eye to find the lens.
+ float lock=smoothstep(.07,.14,age);
+ vec2 uv=q*vec2(1.42,1.);
+ uv.y+=.085*uv.x;
+ float lid=.283-.66*uv.x*uv.x-abs(uv.y+.022*sin(uv.x*8.));
+ vec2 gaze=uv-vec2(mix(-.235,.018,lock),.03);
+ float r=length(gaze);
+ float radial=atan(gaze.y,gaze.x+.00001);
+ float fibers=rnd(vec2(floor(radial*54.),1.));
+ float iris=(.11+.32*fibers)*smoothstep(.122,.138,r)*(1.-smoothstep(.166,.216,r));
+ float eye=mix(iris,1.22-.85*abs(uv.x),smoothstep(.212,.226,r));
+ eye+=2.6*(1.-smoothstep(.022,.034,length(gaze-vec2(-.063,.067))));
+ float phosphor=mix(.035,eye,smoothstep(-.012,.042,lid));
+ phosphor+=.17*exp(-abs(lid+.048)*58.)+.08*noise;
+ phosphor=mix(phosphor,noise, .77*(1.-lock)+.22*step(.32,age));
+ phosphor*=.85+.15*cos(q.y*320.);
  phosphor*=1.-smoothstep(.42,.51,abs(q.y));
- gl_FragColor=vec4(vec3(.55,1.,.87)*(phosphor+3.*exp(-age*44.)),1.);
+ gl_FragColor=vec4(vec3(.55,1.,.87)*(phosphor+.22*exp(-age*44.)),1.);
  }`,
     }),
   );
@@ -148,6 +158,7 @@ export function monitorFlash(scene) {
       ))
         return;
       started = t;
+      play("static", crt.position, 0.55);
     }
     const elapsed = t - started;
     crt.visible = elapsed < duration;

@@ -1,6 +1,6 @@
 # Rain Department
 
-A short, playable first-person horror opening. One cubicle in the records office has its own weather. Answer the ringing desk phone at D7. When the power fails, keep exploring with night vision. Reload to restart.
+A short, playable first-person horror opening. One cubicle in the records office has its own weather. Answer the ringing desk phone at D7. When the power fails, use night vision to follow a side aisle to Archives. Take file 0614 beside the cooler and open it at D8 with E or USE. Reload to restart.
 
 ![Rain and runoff at D7](cover.jpg)
 
@@ -57,6 +57,7 @@ To build that version, export the 55-frame forward hands-and-knees Crawling anim
 
 ```sh
 blender -b --factory-startup --python-exit-code 1 -P bake.py -- /path/to/Crawling.fbx
+blender -b --factory-startup --python-exit-code 1 -P chair_pose.py -- /path/to/Crawling.fbx
 npm run build
 ```
 
