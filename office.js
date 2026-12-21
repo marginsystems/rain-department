@@ -1,3 +1,4 @@
+import { peripherals } from "./peripherals.js";
 import * as T from "three";
 import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
 export function office(scene, mapsBaked, time, flash) {
@@ -105,6 +106,15 @@ export function office(scene, mapsBaked, time, flash) {
     ivory = mat(0xc2bfa9, 2),
     cloth = mat(0x3d4548, 1),
     navy = mat(0x314d70, 1);
+  const inputDevices = peripherals({
+    canvas,
+    shape,
+    box,
+    soft,
+    tube,
+    ivory,
+    black,
+  });
   function print(x, y, z, w, h, title, paper = false, angle = 0) {
     const map = canvas(384, Math.round((384 * h) / w), (c) => {
       const H = c.canvas.height;
@@ -367,21 +377,8 @@ export function office(scene, mapsBaked, time, flash) {
     box(0.072, 0.885, 0.011, 0.009, 0.005, 0.006, lit(0xfe7127));
     for (let j = 0; j < 12; j++)
       box(-0.298, 1.076, -0.105 - j * 0.014, 0.011, 0.097, 0.005, black);
-    soft(-0.09, 0.776, 0.269, 0.48, 0.032, 0.165, ivory, 0.01);
-    for (let j = 0; j < 5; j++)
-      for (let k = 0; k < 17; k++)
-        box(
-          -0.303 + k * 0.0265,
-          0.798,
-          0.215 + j * 0.026,
-          0.023,
-          0.015,
-          0.022,
-          j === 0 || k > 13 ? steel : 0xe3deca,
-        );
+    inputDevices(alternate);
     ox = x;
-    if (!alternate) box(0.3, 0.761, 0.23, 0.22, 0.004, 0.26, black);
-    if (!alternate) ball(0.282, 0.782, 0.246, 0.036, 0.026, 0.059, ivory);
     for (let i = 0; i < 4; i++) {
       box(0.924 - i * 0.064, 0.92, -0.238, 0.06, 0.32, 0.249, black);
       box(0.924 - i * 0.064, 0.944, -0.111, 0.04, 0.155, 0.006, 0xd5cbbb);

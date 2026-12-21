@@ -1,3 +1,4 @@
+import { leftHand } from "./left-hand.js";
 import * as T from "three";
 const v = (...args) => new T.Vector3(...args);
 export const release = 3.94;
@@ -5,39 +6,12 @@ export function pickup(scene, receiver, play) {
   const rest = receiver.position.clone();
   const glove = new T.Group();
   scene.add(glove);
-  const skin = new T.MeshStandardMaterial({ color: 0x343b3f, roughness: 0.58 });
+  const skin = new T.MeshStandardMaterial({ color: 0x514e48, roughness: 0.58 });
   const fabric = new T.MeshStandardMaterial({
     color: 0x1f2c37,
     roughness: 0.91,
   });
-  const sphere = new T.SphereGeometry(1, 24, 16);
-  function oval(parent, pos, scale, m = skin) {
-    const mesh = new T.Mesh(sphere, m);
-    mesh.position.copy(pos);
-    mesh.scale.copy(scale);
-    mesh.castShadow = mesh.receiveShadow = true;
-    parent.add(mesh);
-    return mesh;
-  }
-  oval(glove, v(-0.015, 0.047, 0), v(0.055, 0.025, 0.051));
-  oval(glove, v(-0.044, 0.039, 0.017), v(0.037, 0.028, 0.044));
-  const fingers = [];
-  for (let i = 0; i < 4; i++) {
-    const joint = new T.Group();
-    glove.add(joint);
-    joint.position.set(0.014, 0.049, (i - 1.5) * 0.022);
-    const length = [0.037, 0.041, 0.038, 0.031][i];
-    oval(joint, v(length * 0.45, 0, 0), v(length * 0.77, 0.012, 0.011));
-    const tip = new T.Group();
-    joint.add(tip);
-    tip.position.x = length;
-    oval(tip, v(0.014, 0, 0), v(0.022, 0.011, 0.01));
-    const pad = oval(tip, v(0.033, -0.008, 0), v(0.016, 0.009, 0.009));
-    pad.rotation.z = -0.84;
-    fingers.push([joint, tip]);
-  }
-  const thumb = oval(glove, v(-0.042, 0.005, -0.025), v(0.016, 0.018, 0.048));
-  thumb.rotation.x = -0.34;
+  const curl = leftHand(glove, skin);
   const cloth = document.createElement("canvas");
   cloth.width = cloth.height = 256;
   const paint = cloth.getContext("2d");
@@ -55,7 +29,7 @@ export function pickup(scene, receiver, play) {
   weave.anisotropy = 8;
   fabric.map = fabric.bumpMap = weave;
   fabric.bumpScale = 0.002;
-  const pattern = new T.CylinderGeometry(0.048, 0.088, 1, 48, 64);
+  const pattern = new T.CylinderGeometry(0.043, 0.077, 1, 48, 64);
   const pos = pattern.attributes.position;
   for (let i = 0; i < pos.count; i++) {
     const y = pos.getY(i),
@@ -74,13 +48,17 @@ export function pickup(scene, receiver, play) {
   sleeve.castShadow = sleeve.receiveShadow = true;
   scene.add(sleeve);
   const band = new T.Mesh(
-    new T.CylinderGeometry(0.051, 0.055, 0.051, 40),
+    new T.CylinderGeometry(0.049, 0.052, 0.052, 40),
     skin,
   );
   band.geometry.rotateX(Math.PI / 2);
   sleeve.add(band);
+  const trim = new T.Mesh(new T.TorusGeometry(0.05, 0.0016, 8, 48), fabric);
+  trim.position.z = 0.021;
+  band.add(trim);
+  skin.bumpMap = weave;
+  skin.bumpScale = 0.00032;
 
-  const cuff = oval(scene, v(), v(0.048, 0.046, 0.047), fabric);
   const cord = new T.Mesh(
     new T.BufferGeometry(),
     new T.MeshStandardMaterial({ color: 0x3e403d, roughness: 0.39 }),
@@ -157,7 +135,7 @@ export function pickup(scene, receiver, play) {
   scene.add(tag);
   let previous = -1;
   return (t) => {
-    glove.visible = sleeve.visible = cuff.visible = t >= 0 && t < release;
+    glove.visible = sleeve.visible = t >= 0 && t < release;
     if (t < 0 || previous >= release) return;
     for (const [at, id, level] of [
       [0.68, "lift", 0.54],
@@ -168,31 +146,35 @@ export function pickup(scene, receiver, play) {
         play(id, id === "line" ? null : rest, level);
     previous = t;
     const smooth = (a, b) => T.MathUtils.smoothstep(t, a, b);
-    const reach = smooth(0.14, 0.65) - smooth(3.6, release);
-    const grip = smooth(0.47, 0.7) - smooth(3.56, 3.76);
+    const reach = smooth(0.19, 0.57) - smooth(3.69, release);
+    const grip = smooth(0.51, 0.68) - smooth(3.56, 3.72);
     const lift = smooth(0.68, 1.13) * (1 - Math.pow(smooth(3.18, 3.56), 2));
     const arc = Math.sin(lift * Math.PI);
     receiver.position.copy(rest).lerp(v(-0.78, 1.165, 0.81), lift);
     receiver.position.y += arc * 0.12;
     receiver.rotation.set(lift * 1.23, 0, lift * 1.39, "YXZ");
-    glove.position
-      .copy(receiver.position)
-      .lerp(v(-0.79, 0.83, 0.81), 1 - reach);
-    glove.position.y += 0.16 * Math.sin(reach * Math.PI);
+    // Approach from outside the left edge. Clear the cradle before curling.
+    const away = 1 - reach;
+    glove.position.copy(receiver.position);
+    glove.position.x -= 0.36 * away;
+    glove.position.z += 0.68 * away;
+    glove.position.y +=
+      0.034 * (1 - grip) + 0.108 * Math.sin(reach * Math.PI) - 0.12 * away;
     glove.quaternion.copy(receiver.quaternion);
-    for (const [joint, tip] of fingers) {
-      joint.rotation.z = -0.21 - 0.61 * grip;
-      tip.rotation.z = -0.32 - 0.98 * grip;
-    }
-    thumb.rotation.y = 0.18 + 0.46 * grip;
-    const wrist = glove.localToWorld(v(-0.054, 0.042, 0.028));
-    const elbow = v(-0.84, 0.87, 0.96);
+    glove.rotateY(0.52 * away);
+    glove.rotateZ(0.15 * away);
+    curl(grip);
+    const wrist = glove.localToWorld(v(-0.087, 0.036, 0.041));
+    const direction = v(-0.46, 0.004, 0.64)
+      .lerp(v(-0.18, -0.47, 0.14), lift)
+      .normalize();
+    const elbow = wrist.clone().addScaledVector(direction, 0.5);
     sleeve.position.copy(wrist).lerp(elbow, 0.5);
-    sleeve.scale.z = elbow.distanceTo(wrist) * 0.9;
-    band.position.z = 0.48;
-    band.scale.z = 1 / sleeve.scale.z;
+    sleeve.scale.z = 0.5;
+    band.position.z = 0.46;
+    band.scale.z = 2;
     sleeve.lookAt(wrist);
-    cuff.position.copy(wrist).lerp(elbow, 0.055);
+
     wind(lift, t);
   };
 }
