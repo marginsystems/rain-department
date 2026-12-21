@@ -1,6 +1,6 @@
 import { pickup, release } from "./pickup.js";
 import { mix, tension } from "./sound.js";
-import { encounters, failures } from "./fear.js";
+import { encounters, failures, crossingDuration } from "./fear.js";
 import { lighting } from "./lighting.js";
 import { bodycam } from "./post.js";
 import { open } from "./floor.js";
@@ -20,7 +20,7 @@ scene.fog = new T.FogExp2(0x050810, 0.129);
 const time = { value: 0 },
   flash = { value: 0 };
 const maps = lighting(scene);
-const { fixtures, handset } = office(scene, maps, time, flash);
+const { fixtures, handset, cutPower } = office(scene, maps, time, flash);
 let emit,
   whine,
   callStart,
@@ -125,12 +125,13 @@ function near() {
 function use() {
   if (stage === 0 && near()) {
     stage = 1;
+    $("#use").hidden = true;
     callStart = { x, z, yaw, pitch };
     keys.clear();
     vx = vz = 0;
     drag = stick = null;
     since = time.value;
-  } else if (stage === 3) location.reload();
+  }
 }
 let freeLook = null;
 onkeydown = (e) => {
@@ -139,18 +140,20 @@ onkeydown = (e) => {
   active = true;
   if (e.repeat) return;
   if (e.code === "KeyM") sound();
-  if (e.code === "KeyN") {
-    post.night.value = 1 - post.night.value;
-    $("#mode").textContent = post.night.value ? "NV ON" : "";
-  }
+  if (e.code === "KeyN") toggleNight();
   if (e.code === "KeyE" || e.code === "Space") use();
 };
+function toggleNight() {
+  post.night.value = 1 - post.night.value;
+  $("#mode").textContent = post.night.value ? "NV ON" : "";
+}
 onkeyup = (e) => keys.delete(e.code);
 onblur = () => {
   keys.clear();
   freeLook = drag = stick = null;
 };
 $("#use").onclick = use;
+$("#nv").onclick = toggleNight;
 document.addEventListener("mousemove", (e) => {
   if (document.pointerLockElement !== canvas) return;
   look -= e.movementX * 0.002;
@@ -255,13 +258,11 @@ function render(now) {
   vz = damp(vz, (-s * Math.sin(yaw) - f * Math.cos(yaw)) * speed);
   const oldX = x,
     oldZ = z;
-  if (!locked && stage < 2 && open(x + vx * dt, z)) x += vx * dt;
-  if (!locked && stage < 2 && open(x, z + vz * dt)) z += vz * dt;
+  if (!locked && open(x + vx * dt, z)) x += vx * dt;
+  if (!locked && open(x, z + vz * dt)) z += vz * dt;
   walk = damp(
     walk,
-    !locked && stage < 2
-      ? Math.hypot(x - oldX, z - oldZ) / Math.max(dt, 0.001)
-      : 0,
+    !locked ? Math.hypot(x - oldX, z - oldZ) / Math.max(dt, 0.001) : 0,
   );
   step += Math.min(2.13, walk) * dt * 5.3;
   camera.position.set(
@@ -282,8 +283,19 @@ function render(now) {
     .set(0, -0.14, -1)
     .applyQuaternion(camera.quaternion)
     .add(camera.position);
-  failure(t, stage === 0);
-  if (stage === 0) {
+  // Leave the passage clear for a beat before the breaker trips.
+  if (stage === 2 && age >= crossingDuration + 0.32) {
+    stage = 3;
+    since = t;
+    cutPower();
+    play("snap", null, 0.71);
+  }
+  const dark = stage === 3;
+  const exploring = stage === 0 || dark;
+  const outageAge = t - since;
+  // Stop pending temporary outages from restoring power after the trip.
+  if (!dark) failure(t, stage === 0);
+  if (stage === 0 || (dark && outageAge > 5)) {
     strike(t);
 
     if (t > breathAt) {
@@ -293,7 +305,18 @@ function render(now) {
   } else strike(t, false);
   answer(stage === 1 ? age : -1);
 
-  moon.intensity = 10.8 + flash.value * 36;
+  moon.intensity = (dark ? 1.35 : 10.8) + flash.value * 36;
+  torch.intensity = dark ? (post.night.value ? 1.48 : 0) : 2.03;
+  // Retain residual storm light and allow the sensor to recover in darkness.
+  signal.value =
+    dark && !post.night.value
+      ? Math.min(
+          1,
+          0.22 +
+            0.23 * T.MathUtils.smoothstep(outageAge, 0.15, 2.6) +
+            flash.value,
+        )
+      : 1;
   const call = stage === 0 && t % 3.7 < 1.21;
   phone.intensity = call ? 0.048 + 0.019 * Math.sin(t * 30) : 0;
   if (ring) ring.gain.setTargetAtTime(call ? 0.017 : 0, ctx.currentTime, 0.04);
@@ -312,41 +335,37 @@ function render(now) {
     camera,
     dt,
     Math.hypot(x - oldX, z - oldZ),
-    stage === 0,
+    exploring,
   );
   const { pass, inSight } = encounter(camera, t, stage, elapsed, passing);
   whine?.(inSight);
   animateCrawler(pass);
-  if (stage === 2 && elapsed > 4.1) stage = 3;
-  signal.value =
-    stage === 3
-      ? 0
-      : stage === 2
-        ? 1 - T.MathUtils.smoothstep(elapsed, 3.47, 4.1)
-        : 1;
   const touch = matchMedia("(pointer:coarse)").matches;
-  let msg =
-    stage === 3
-      ? "END OF RECORDING   /   " + (touch ? "USE" : "E") + " TO REPLAY"
-      : stage === 2
-        ? ""
-        : stage === 1
-          ? age < 1.1
-            ? ""
-            : age < 3.25
-              ? "“I can hear you.”"
-              : age < release + 3
-                ? ""
-                : "“Behind you. By the floor.”"
-          : near()
-            ? (touch ? "USE" : "[ E ]") + "  ANSWER PHONE"
-            : !active && t < 4
-              ? touch
-                ? "LEFT MOVE   /   RIGHT LOOK"
-                : "WASD MOVE   SHIFT RUN   N NIGHT VISION   M SOUND   CLICK TO LOOK"
-              : t < 9 || (active && t < 14)
-                ? "Answer the phone at D7"
-                : "";
+  let msg = dark
+    ? !post.night.value && outageAge > 0.65 && outageAge < 8
+      ? touch
+        ? "Tap NV for night vision"
+        : "[ N ]  NIGHT VISION"
+      : ""
+    : stage === 2
+      ? ""
+      : stage === 1
+        ? age < 1.1
+          ? ""
+          : age < 3.25
+            ? "“I can hear you.”"
+            : age < release + 3
+              ? ""
+              : "“Behind you. By the floor.”"
+        : near()
+          ? (touch ? "USE" : "[ E ]") + "  ANSWER PHONE"
+          : !active && t < 4
+            ? touch
+              ? "LEFT MOVE   /   RIGHT LOOK"
+              : "WASD MOVE   SHIFT RUN   N NIGHT VISION   M SOUND   CLICK TO LOOK"
+            : t < 9 || (active && t < 14)
+              ? "Answer the phone at D7"
+              : "";
   if (msg !== previousMessage) {
     previousMessage = msg;
     $("footer").innerHTML = msg ? "<span>" + msg + "</span>" : "";

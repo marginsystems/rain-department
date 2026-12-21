@@ -1,10 +1,10 @@
 # Rain Department
 
-A short, playable first-person horror opening. One cubicle in the records office has its own weather. Find the ringing desk phone at D7.
+A short, playable first-person horror opening. One cubicle in the records office has its own weather. Answer the ringing desk phone at D7. When the power fails, keep exploring with night vision. Reload to restart.
 
 ![Rain and runoff at D7](cover.jpg)
 
-Use WASD to move, hold Shift to run, toggle night vision with N, click once to capture the mouse, look with the mouse or arrows, press Esc to release the cursor, and press E to answer or replay. On touchscreens, drag on the left to walk, drag on the right to look and tap USE. Sound starts off. Press M to enable it. Contains lightning and a sudden scare.
+Use WASD to move, hold Shift to run, toggle night vision with N, click once to capture the mouse, look with the mouse or arrows, press Esc to release the cursor, and press E to answer. On touchscreens, drag on the left to walk, drag on the right to look and tap USE to answer or NV for night vision. Sound starts off. Press M to enable it. Contains lightning and a sudden scare.
 
 ## Local development
 

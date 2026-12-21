@@ -32,6 +32,7 @@ export function visible(camera, p) {
   }
   return false;
 }
+export const crossingDuration = 2.23;
 export function encounters(play) {
   let left = 0,
     used = false,
@@ -61,7 +62,7 @@ export function encounters(play) {
         strength: 1 - MathUtils.smoothstep(d, 1.84, 2.56),
       };
     }
-    if (stage === 2 && elapsed < 2.23) {
+    if (stage === 2 && elapsed < crossingDuration) {
       const d = elapsed * 4.1;
       p = {
         x: -4.45 + d,

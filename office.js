@@ -605,6 +605,7 @@ export function office(scene, mapsBaked, time, flash) {
         );
     }
   }
+  const circuit = [];
   // Bounce around the diffuser and rolled edge of the fixture.
   const spill = new T.PointLight(0xdaefff, 0.58, 1.7);
   spill.position.set(-2.5, 3.48, -1.62);
@@ -616,6 +617,7 @@ export function office(scene, mapsBaked, time, flash) {
     const edge = new T.PointLight(0xffdfbd, 0.93, 2.85);
     edge.position.set(1.7, 1.53, 1.81);
     scene.add(edge);
+    circuit.push(spill, bounce, edge);
   }
   const glow = lit(new T.Color(2.7, 2.95, 3.3));
   // Integrate the louvres over each pixel even at grazing angles.
@@ -643,12 +645,14 @@ export function office(scene, mapsBaked, time, flash) {
             (j === -4 && i === -7) ||
             (i === -3 && j === -8);
           const bulb = on ? glow.clone() : mat(0x262d34);
+          if (on) circuit.push(bulb);
           box(x, 3.765, z, 0.8, 0.02, 0.5, bulb);
           box(x, 3.74, z, 0.816, 0.05, 0.012, steel);
           const light = new T.PointLight(0xc6e6ff, j === 0 ? 3.6 : 0.52, 5);
           light.position.set(x, 3.5, z);
           if ((!mapsBaked || on) && Math.abs(x) < 3 && Math.abs(z) < 5) {
             scene.add(light);
+            circuit.push(light);
             if (on) fixtures.push({ bulb, light, color: bulb.color.clone() });
           }
         }
@@ -659,5 +663,11 @@ export function office(scene, mapsBaked, time, flash) {
     mesh.castShadow = mesh.receiveShadow = !m.isMeshBasicMaterial;
     scene.add(mesh);
   }
-  return { fixtures, handset };
+  function cutPower() {
+    for (const item of circuit) {
+      if (item.isLight) item.intensity = 0;
+      else item.color.setHex(0x11161a);
+    }
+  }
+  return { fixtures, handset, cutPower };
 }
