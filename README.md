@@ -1,6 +1,10 @@
 # Rain Department
 
+**[Play it in your browser](https://rain-department.openwebarcade.com)** · [Open Web Arcade listing](https://openwebarcade.com/games/rain-department)
+
 A short, playable first-person horror opening. One cubicle in the records office has its own weather. Answer the ringing desk phone at D7. When the power fails, use night vision to follow a side aisle to Archives. Take file 0614 beside the cooler and open it at D8 with E or USE. Reload to restart.
+
+Open Web Arcade features Rain Department in its list of [open-source horror games you can play in a browser](https://openwebarcade.com/collections/open-source-horror-games).
 
 ![Rain and runoff at D7](cover.jpg)
 
