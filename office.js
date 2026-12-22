@@ -256,7 +256,7 @@ export function office(scene, mapsBaked, time, flash) {
       vec2 coords=wetPos.xz+vec2(.38,1.)*wetPos.y;
       float bead=texture2D(grainMap,coords*1.37).r;
       float streak=texture2D(grainMap,coords*.29+vec2(0.,time*.017)).r;
-      float rim=pow(1.-abs(dot(N,V)),3.);
+      float rim=pow(max(1.-abs(dot(N,V)),0.),3.);
       float sparkle=smoothstep(.77,.93,bead)*smoothstep(.53,.9,streak);
       vec3 reflected=reflect(-V,N);
       float skyLight=smoothstep(-.14,.5,reflected.y);
