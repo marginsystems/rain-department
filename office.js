@@ -305,7 +305,7 @@ export function office(scene, mapsBaked, time, flash) {
           top
             ? `
           vec3 V=normalize(cameraPosition-localPoint);
-          float fresnel=.024+.66*pow(1.-abs(V.y),4.);
+          float fresnel=.024+.66*pow(max(1.-abs(V.y),0.),4.);
           float film=texture2D(grainMap,localPoint.xz*.71+vec2(0.,time*.028)).r;
           float bead=texture2D(grainMap,localPoint.xz*1.38).r;
           reflectedLight.directSpecular+=vec3(.59,.77,1.)*(1.+flash)*irradiance.x*

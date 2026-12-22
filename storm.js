@@ -137,7 +137,7 @@ function water(scene, time, flash, floor) {
  vec2 micro=vec2(n(p*26.+time*.54),n(p*38.-time*.74))-.5;
  vec2 slope=(rip*.026+.009*micro+.006*(n(p*7.-time*.29)-.5)+lip*micro*.046)*wet;
  vec3 V=normalize(cameraPosition-vec3(p.x,0.,-p.y));
- float f=pow(1.-abs(V.y),4.);
+ float f=pow(max(1.-abs(V.y),0.),4.);
  base=textureLod(tDiffuse,uv+slope*vec2(.25,.54),0.);
  float glint=pow(max(0.,dot(normalize(vec3(slope.x*4.,1.,slope.y*4.)),normalize(V+normalize(vec3(-.23-p.x,2.8,.75+p.y))))),110.);
  base.rgb=vec3(.22,.31,.41)*spray+(carpet*(1.-.74*wet)+wet*(base.rgb*(.31+f*.62)+vec3(.65,.82,1.)*glint*(.17+flash)*(.22+5.*lip)))*occ.x;
