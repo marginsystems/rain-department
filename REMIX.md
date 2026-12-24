@@ -187,7 +187,7 @@ export function meow(ctx) {
 ## Keep it working
 
 - **Paths stay relative**: the game runs from a subfolder. Import files from code, or put them in `public/`. No requests to other servers, so no fonts, scripts or pictures from a CDN. No camera and no multiplayer server; the game uses neither.
-- **No storage** on the arcade: wrap `localStorage` in `try`, as `main.js` does.
+- **Saves work** on the arcade: it keeps `localStorage` for each game and player. Wrap every use in `try`, as `main.js` does.
 - **Phones**: the left thumb walks, the right thumb looks, and USE and NV are buttons. Look at your remix at 390 x 844 too.
 - **Looks unused, is needed**: `motion.js` (returns nothing in a clone, so the shapes in code are used), `probes.json`, `window.OWA?.ready()` in `main.js` (tells the arcade that the game has loaded), and `prepare` in `post.js` (draws hidden things once, so that nothing stutters later). `bake-office.mjs`, `bake-cloud.mjs`, `bake.py`, `chair_pose.py` and `cycles.py` only make new baked files.
 - **Shaders**: never write `pow` of a number that can go below zero; `shader-safety.test.js` finds that.
