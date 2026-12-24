@@ -50,3 +50,12 @@ test("every config value named in REMIX.md is in the config file", () => {
     [],
   );
 });
+
+test("the start screen says who built the game, with a link", () => {
+  const page = readFileSync(new URL("index.html", import.meta.url), "utf8");
+  const title = page.split('<section id="title"')[1].split("</section>")[0];
+  const credit =
+    title.match(/<a\s[^>]*id="maker"[^>]*>.*?<\/a\s*>/s)?.[0] ?? "";
+  assert.equal(credit.replace(/<[^>]*>/g, ""), "Built by Mergestorm");
+  assert.match(credit, /href="https:\/\/mergestorm\.ai\//);
+});

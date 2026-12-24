@@ -265,6 +265,16 @@ function holdStick(next) {
   $("#stick i").style.transform = "";
 }
 $("#start").onclick = $("#again").onclick = begin;
+$("#maker").onclick = (e) => {
+  // The arcade's frame may not open tabs, so the page around it does.
+  if (!window.OWA?.open) return;
+  e.preventDefault();
+  window.OWA.open(e.currentTarget.href);
+};
+// Enter opens the link. Anywhere else on this screen it starts the shift.
+$("#maker").onkeydown = (e) => {
+  if (e.code === "Enter") e.stopPropagation();
+};
 let freeLook = null;
 onkeydown = (e) => {
   if (e.code === "Escape") freeLook = null;

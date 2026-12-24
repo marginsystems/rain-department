@@ -126,6 +126,9 @@
       .card button:hover {
         background: #dd1f48;
       }
+      #maker:hover {
+        color: #eef2f2;
+      }
     }
     button:active {
       transform: scale(0.96);
@@ -214,6 +217,19 @@
     .card small {
       font-size: 12px;
       color: #a9b2b2;
+    }
+    #maker {
+      font-size: 12px;
+      color: #a9b2b2;
+      text-decoration: none;
+      transition: color 0.16s ease;
+    }
+    #maker strong {
+      font-weight: 600;
+    }
+    #maker:focus-visible {
+      outline: none;
+      color: #eef2f2;
     }
 
     /* Touch controls */
@@ -428,6 +444,13 @@
       <li><strong>Right thumb</strong> look</li>
     </ul>
     <small>Best with sound on. Lightning and a sudden scare.</small>
+    <a
+      id="maker"
+      href="https://mergestorm.ai/?utm_source=rain-department&amp;utm_medium=game&amp;utm_campaign=built-by"
+      target="_blank"
+      rel="noopener"
+      >Built by <strong>Mergestorm</strong></a
+    >
   </section>
   <section id="ending" class="card hidden" tabindex="-1">
     <h1>Signal lost</h1>
