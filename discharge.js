@@ -136,7 +136,7 @@ export function monitorFlash(scene, play) {
     inverse = new T.Quaternion();
   let started;
   const duration = 0.22;
-  return (t, camera, x, z, oldX, oldZ, approaching) => {
+  const update = (t, camera, x, z, oldX, oldZ, approaching) => {
     if (started === undefined) {
       if (!approaching) return true;
       // Use actual player displacement, never camera sway or a blocked step.
@@ -167,4 +167,10 @@ export function monitorFlash(scene, play) {
     spill.intensity = crt.visible ? 0.18 * Math.exp(-age.value * 4) : 0;
     return !crt.visible;
   };
+  update.reset = () => {
+    started = undefined;
+    crt.visible = false;
+    spill.intensity = 0;
+  };
+  return update;
 }

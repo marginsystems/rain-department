@@ -35,6 +35,11 @@ test("delayed approach from behind D8 only, head turns once", () => {
   frame(40, -2.34, 3, 3.1);
   assert.equal(body.visible, false);
   assert.deepEqual(events, ["snap", "breath"]);
+  // Another shift can meet it again, facing forward at first.
+  tick.reset();
+  assert.equal(head.rotation.y, 0);
+  frame(36, 3.38, 3, 3.1);
+  assert.equal(body.visible, true);
 });
 test("file must be taken at Archives and read at D8 from reachable positions", () => {
   const folder = { visible: true, position: { set() {} }, rotation: {} },
@@ -56,6 +61,25 @@ test("file must be taken at Archives and read at D8 from reachable positions", (
   assert.match(visit(camera, 4, true), /OPEN FILE/);
   visit(camera, 5, true, true);
   assert.match(visit(camera, 6, true), /MISSING/);
+  assert.equal(visit.readAt, 5);
+});
+test("the way to the file is always in the line, with a direction and a distance", () => {
+  const folder = { visible: true, position: { set() {} }, rotation: {} },
+    camera = new PerspectiveCamera();
+  const visit = records(() => {}, folder);
+  camera.position.set(-0.55, 1.22, 0.83);
+  assert.match(
+    visit(camera, 1, false),
+    /^Find file 0614 in Archives {2}\/ {2}(LEFT|RIGHT|TURN AROUND|AHEAD) {2}\d+ M$/,
+  );
+  assert.equal(visit.near, false);
+  // In reach of the cabinet, then a step back: a press still takes the file.
+  camera.position.set(0, 1.22, -5.8);
+  assert.match(visit(camera, 2, false), /TAKE FILE/);
+  camera.position.z = -5.55;
+  assert.match(visit(camera, 2.1, false), /TAKE FILE/);
+  camera.position.z = -5.2;
+  assert.match(visit(camera, 2.2, false), /Archives/);
 });
 
 test("arcade vertices already include seat height after Blender Z becomes Three Y", () => {

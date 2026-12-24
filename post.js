@@ -99,6 +99,24 @@ void main(){
   grade.material.uniforms.veil = { value: diffuse.texture };
   return {
     night,
+    /** Builds every shader of the scene, hidden things too, so that nothing stops the picture later. */
+    /** Draws everything once behind the loading screen, also what is still hidden
+     *  or out of view, so nothing has to be built in the middle of a scare. */
+    prepare(scene, camera) {
+      renderer.setRenderTarget(target);
+      renderer.compile(scene, camera);
+      const hidden = [],
+        culled = [];
+      scene.traverse((o) => {
+        if (!o.visible) hidden.push(o);
+        if (o.frustumCulled) culled.push(o);
+      });
+      for (const o of hidden) o.visible = true;
+      for (const o of culled) o.frustumCulled = false;
+      this.draw(scene, camera, 0);
+      for (const o of hidden) o.visible = false;
+      for (const o of culled) o.frustumCulled = true;
+    },
     resize(w, h) {
       target.setSize(w, h);
       diffuse.setSize(Math.max(1, w >> 2), Math.max(1, h >> 2));

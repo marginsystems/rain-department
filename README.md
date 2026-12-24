@@ -2,13 +2,13 @@
 
 **[Play it in your browser](https://rain-department.openwebarcade.com)** · [Open Web Arcade listing](https://openwebarcade.com/games/rain-department)
 
-A short, playable first-person horror opening. One cubicle in the records office has its own weather. Answer the ringing desk phone at D7. When the power fails, use night vision to follow a side aisle to Archives. Take file 0614 beside the cooler and open it at D8 with E or USE. Reload to restart.
+A short, playable first-person horror opening. One cubicle in the records office has its own weather. Answer the ringing desk phone at D7. When the power fails, use night vision to follow a side aisle to Archives. Take file 0614 beside the cooler and open it at D8 with E or USE. The line at the bottom names the goal, the way round the desks and the distance. It goes quiet between the call and the power cut, while something crosses the office.
 
 Open Web Arcade features Rain Department in its list of [open-source horror games you can play in a browser](https://openwebarcade.com/collections/open-source-horror-games).
 
 ![Rain and runoff at D7](cover.jpg)
 
-Use WASD to move, hold Shift to run, toggle night vision with N, click once to capture the mouse, look with the mouse or arrows, press Esc to release the cursor, and press E to answer. On touchscreens, drag on the left to walk, drag on the right to look and tap USE to answer or NV for night vision. Sound starts off. Press M to enable it. Contains lightning and a sudden scare.
+Press Start shift, then use WASD to move, hold Shift to run, toggle night vision with N, look with the mouse or arrows, press Esc to release the cursor, and press E to answer. On touchscreens, drag on the left to walk (farther to run), swipe on the right to look and tap USE to answer or NV for night vision. Sound starts with the shift. Press M or tap the sound label to turn it off. Contains lightning and a sudden scare.
 
 ## Local development
 

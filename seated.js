@@ -134,7 +134,7 @@ export function seated(scene, play, mannequin) {
   scene.add(body);
   const direction = new T.Vector3();
   let firstSeen, turn, gone, targetAngle;
-  return (camera, age, x, z, oldX, oldZ) => {
+  const tick = (camera, age, x, z, oldX, oldZ) => {
     if (age < 30) return 1;
     if (gone !== undefined) return age - gone < 0.075 ? 0.08 : 1;
     if (turn === undefined) {
@@ -180,4 +180,10 @@ export function seated(scene, play, mannequin) {
     play("breath", body.position, 0.45);
     return 0.08;
   };
+  tick.reset = () => {
+    firstSeen = turn = gone = targetAngle = undefined;
+    body.visible = false;
+    turnHead(0);
+  };
+  return tick;
 }

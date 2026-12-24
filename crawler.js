@@ -32,6 +32,9 @@ export function createCrawler(scene) {
   body.add(shadow);
   shadow.position.y = 0.009;
   body.visible = false;
+  // The first pose gives the body its normals. Without them the loading step
+  // prepares a flat shader, and the real one is built in the middle of the scare.
+  pose(0, 0);
   return (passing) => {
     if (passing || body.visible) {
       for (const surface of surfaces) surface.opacity = passing?.strength ?? 1;

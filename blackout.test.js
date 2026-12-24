@@ -12,7 +12,7 @@ test("power cut extinguishes even distant luminous panels and all office lights"
   globalThis.document = { createElement: () => ({ getContext: () => ctx }) };
   t.after(() => delete globalThis.document);
   const scene = new Scene();
-  const { fixtures, cutPower } = office(scene, {}, { value: 0 }, { value: 0 });
+  const { fixtures, cutPower, restorePower } = office(scene, {}, { value: 0 }, { value: 0 });
   const lights = scene.children.filter((o) => o.isPointLight);
   const panels = scene.children.filter(
     (o) => o.material?.isMeshBasicMaterial && o.material.color.r > 2,
@@ -22,6 +22,10 @@ test("power cut extinguishes even distant luminous panels and all office lights"
   cutPower();
   assert.ok(lights.every((l) => l.intensity === 0));
   assert.ok(panels.every((o) => o.material.color.r < 0.02));
+  // Another shift starts with the lights on, as bright as before.
+  restorePower();
+  assert.ok(lights.every((l) => l.intensity > 0));
+  assert.ok(panels.every((o) => o.material.color.r > 2));
 });
 test("the scripted pass expires and a different peripheral pass can occur in darkness", () => {
   const c = new PerspectiveCamera(75, 1.8, 0.035, 38);

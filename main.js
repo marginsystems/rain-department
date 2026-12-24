@@ -13,6 +13,9 @@ import { createCrawler } from "./crawler.js";
 import * as T from "three";
 import { office } from "./office.js";
 import { storm } from "./storm.js";
+import { wayTo } from "./guide.js";
+import { line } from "./line.js";
+const touchInput = matchMedia("(pointer:coarse)");
 const renderer = new T.WebGLRenderer({ powerPreference: "high-performance" });
 const canvas = renderer.domElement;
 document.body.append(canvas);
@@ -24,7 +27,7 @@ scene.fog = new T.FogExp2(0x050810, 0.129);
 const time = { value: 0 },
   flash = { value: 0 };
 const maps = lighting(scene);
-const { fixtures, handset, cutPower, swivel, folder } = office(
+const { fixtures, handset, cutPower, restorePower, swivel, folder } = office(
   scene,
   maps,
   time,
@@ -35,8 +38,8 @@ let emit,
   callStart,
   breathAt = 6 + Math.random() * 12;
 const play = (...args) => emit?.(...args);
-const answer = pickup(scene, handset, play),
-  encounter = encounters(play),
+const answer = pickup(scene, handset, play);
+let encounter = encounters(play),
   failure = failures(fixtures, play);
 const viewport = { value: new T.Vector2() };
 const { strike, reflection } = storm(
@@ -47,7 +50,8 @@ const { strike, reflection } = storm(
   viewport,
   play,
 );
-let updateMonitor = monitorFlash(scene, play);
+const updateMonitor = monitorFlash(scene, play);
+let monitorDone = false;
 const moon = new T.SpotLight(0xc9e2f5, 16, 7, 0.99, 0.82, 1.65);
 moon.position.set(-0.23, 2.8, 0.75);
 moon.castShadow = true;
@@ -63,18 +67,26 @@ const phone = new T.PointLight(0xff6a27, 0, 0.68);
 phone.position.set(-0.6, 1.08, 0.31);
 scene.add(phone);
 const chairScare = seated(scene, play, mannequin);
-const route = records(play, folder);
+const filed = { position: folder.position.clone(), turn: folder.rotation.y };
+let route = records(play, folder);
+// Where one stands to answer the phone at D7, and the phone.
+const toPhone = wayTo([-0.55, 0.83], [-0.59, 0.15]);
+const facing = new T.Vector3();
 let spunAt;
 const animateCrawler = createCrawler(scene);
-const glimpse = sightings(open);
+let glimpse = sightings(open);
 const signal = { value: 1 };
 const post = bodycam(renderer, time, signal);
 onresize = () => {
-  renderer.setPixelRatio(devicePixelRatio);
+  // Phones and tablets draw fewer pixels to keep within their memory. Computers draw them all.
+  renderer.setPixelRatio(
+    touchInput.matches ? Math.min(devicePixelRatio, 1.5) : devicePixelRatio,
+  );
   renderer.setSize(innerWidth, innerHeight);
   viewport.value.set(canvas.width, canvas.height);
   reflection.samples = Math.min(4, renderer.capabilities.maxSamples);
-  reflection.setSize(canvas.width, canvas.height);
+  const mirror = touchInput.matches ? 0.6 : 1;
+  reflection.setSize(canvas.width * mirror, canvas.height * mirror);
   post.resize(canvas.width, canvas.height);
   camera.aspect = innerWidth / innerHeight;
   camera.fov = Math.max(75, Math.min(90, 120 / camera.aspect));
@@ -99,14 +111,33 @@ let yaw = -0.251,
   ring,
   drag,
   stick,
-  active = false;
-function sound() {
-  if (ctx) {
-    if (ctx.state === "running") ctx.suspend();
-    else ctx.resume();
+  playing = false,
+  startedAt,
+  outage = 0,
+  nightUsed = false,
+  endedAt,
+  cardAt = 0,
+  soundOn = true;
+try {
+  soundOn = localStorage.getItem("rain-department.sound") !== "off";
+} catch {} // no storage in the arcade's frame
+function sound(on) {
+  soundOn = on;
+  try {
+    localStorage.setItem("rain-department.sound", on ? "on" : "off");
+  } catch {}
+  if (!on) {
+    ctx?.suspend();
     return;
   }
+  if (!ctx) listen();
+  if (startedAt !== undefined) ctx?.resume();
+}
+/** Builds the sound, silent. That can take half a second, so it happens while loading. */
+function listen() {
+  if (!window.AudioContext) return; // plays silent
   ctx = new AudioContext();
+  ctx.suspend();
   emit = mix(ctx, camera);
   whine = tension(ctx);
   const buf = ctx.createBuffer(1, ctx.sampleRate * 4, ctx.sampleRate);
@@ -145,41 +176,125 @@ function near() {
   );
 }
 function use() {
+  if (!playing) return;
   if (stage === 3) {
     route(camera, time.value, touchInput.matches, true);
     return;
   }
   if (stage === 0 && near()) {
     stage = 1;
-    $("#use").hidden = true;
     callStart = { x, z, yaw, pitch };
     keys.clear();
     vx = vz = 0;
-    drag = stick = null;
+    drag = null;
+    holdStick(null);
     since = time.value;
   }
 }
+/** The start of a shift, the first one or another. Puts everything back in its place. */
+function begin() {
+  // The ending needs a moment on screen, so a press meant for the game does not skip it.
+  if (playing || (startedAt !== undefined && performance.now() - cardAt < 700))
+    return;
+  const t = time.value;
+  if (startedAt !== undefined) {
+    // Behind the black of the ending, so nobody sees the camera move.
+    yaw = -0.251;
+    pitch = 0.106;
+    x = -0.68;
+    z = 2.96;
+    vx = vz = walk = 0;
+    restorePower();
+    swivel.rotation.y = 0;
+    spunAt = undefined;
+    folder.visible = true;
+    folder.position.copy(filed.position);
+    folder.rotation.y = filed.turn;
+    chairScare.reset();
+    updateMonitor.reset();
+    monitorDone = false;
+    encounter = encounters(play);
+    glimpse = sightings(open);
+    route = records(play, folder);
+    post.night.value = 0;
+  }
+  failure = failures(fixtures, play, t);
+  look = -0.251;
+  up = 0.106;
+  stage = 0;
+  since = startedAt = t;
+  breathAt = t + 6 + Math.random() * 12;
+  nightUsed = false;
+  playing = true;
+  keys.clear();
+  if (soundOn) sound(true);
+  show(null);
+  canvas.tabIndex = -1;
+  canvas.focus({ preventScroll: true });
+  if (!touchInput.matches) lockMouse();
+}
+/** Shows the start or the ending, or neither. */
+function show(card) {
+  for (const id of ["title", "ending"]) {
+    $("#" + id).classList.toggle("hidden", id !== card);
+    $("#" + id).inert = id !== card;
+  }
+  for (const id of ["stick", "pad"])
+    $("#" + id).classList.toggle("away", card !== null);
+  cardAt = performance.now();
+  // Screen readers read the ending out. Enter works without a focused button.
+  if (card === "ending") $("#ending").focus({ preventScroll: true });
+}
+function lockMouse() {
+  // Unfocused previews and embedded browsers can refuse pointer lock.
+  canvas.requestPointerLock?.()?.catch(() => {});
+}
+function holdStick(next) {
+  stick = next;
+  $("#stick").classList.toggle("held", !!next);
+  $("#stick i").style.transform = "";
+}
+$("#start").onclick = $("#again").onclick = begin;
 let freeLook = null;
 onkeydown = (e) => {
   if (e.code === "Escape") freeLook = null;
+  if (["Space", "ArrowUp", "ArrowDown"].includes(e.code)) e.preventDefault();
+  if (e.code === "KeyM" && !e.repeat) sound(!soundOn);
+  if (!playing) {
+    // Any key of the game starts the shift. At the end only a deliberate one does.
+    const start =
+      startedAt === undefined
+        ? /^(Enter|Space|Key[WASDE]|Arrow)/
+        : /^(Enter|Space)$/;
+    if (e.repeat || !start.test(e.code)) return;
+    e.preventDefault();
+    begin();
+    if (/^(Key[WASD]|Arrow)/.test(e.code)) keys.add(e.code);
+    return;
+  }
   keys.add(e.code);
-  active = true;
   if (e.repeat) return;
-  if (e.code === "KeyM") sound();
   if (e.code === "KeyN") toggleNight();
   if (e.code === "KeyE" || e.code === "Space") use();
 };
 function toggleNight() {
+  if (!playing) return;
+  nightUsed = true;
   post.night.value = 1 - post.night.value;
-  $("#mode").textContent = post.night.value ? "NV ON" : "";
 }
 onkeyup = (e) => keys.delete(e.code);
 onblur = () => {
   keys.clear();
-  freeLook = drag = stick = null;
+  freeLook = drag = null;
+  holdStick(null);
 };
+document.addEventListener("visibilitychange", () => {
+  if (document.hidden) ctx?.suspend();
+  else if (soundOn && startedAt !== undefined) ctx?.resume();
+});
 $("#use").onclick = use;
 $("#nv").onclick = toggleNight;
+$("#sound").onclick = () => sound(!soundOn);
 document.addEventListener("mousemove", (e) => {
   if (document.pointerLockElement !== canvas) return;
   look -= e.movementX * 0.002;
@@ -187,24 +302,23 @@ document.addEventListener("mousemove", (e) => {
 });
 document.addEventListener("pointerlockchange", () => {
   freeLook = drag = null;
-  keys.clear();
+  if (!document.pointerLockElement) keys.clear();
 });
 canvas.onpointerdown = (e) => {
+  if (!playing) return;
   if (e.pointerType === "mouse") {
-    active = true;
     if (!document.pointerLockElement) {
-      // Unfocused previews and embedded browsers can refuse pointer lock.
-      // Continue tracking the cursor until Escape, blur, or a successful lock.
+      // Track the cursor until Escape, blur, or a successful lock.
       freeLook = { x: e.clientX, y: e.clientY };
-      canvas.requestPointerLock?.()?.catch(() => {});
+      lockMouse();
     }
     return;
   }
-  active = true;
   canvas.setPointerCapture(e.pointerId);
-  if (e.pointerType === "touch" && e.clientX < innerWidth * 0.38)
-    stick = { id: e.pointerId, x: e.clientX, y: e.clientY, u: 0, v: 0 };
-  else drag = { id: e.pointerId, x: e.clientX, y: e.clientY };
+  if (e.pointerType === "touch" && e.clientX < innerWidth * 0.38) {
+    if (!stick)
+      holdStick({ id: e.pointerId, x: e.clientX, y: e.clientY, u: 0, v: 0 });
+  } else drag = { id: e.pointerId, x: e.clientX, y: e.clientY };
 };
 canvas.onpointermove = (e) => {
   if (document.pointerLockElement === canvas) return;
@@ -215,43 +329,49 @@ canvas.onpointermove = (e) => {
     freeLook.y = e.clientY;
   }
   if (drag?.id === e.pointerId) {
-    look -= (e.clientX - drag.x) * 0.005;
-    up -= (e.clientY - drag.y) * 0.004;
+    // A swipe over the free part of the screen turns about 130 degrees, on any phone.
+    const swipe = 3.6 / Math.min(720, Math.max(360, innerWidth));
+    look -= (e.clientX - drag.x) * swipe;
+    up -= (e.clientY - drag.y) * swipe * 0.7;
     drag.x = e.clientX;
     drag.y = e.clientY;
   }
   if (stick?.id === e.pointerId) {
-    stick.u = (e.clientX - stick.x) / 60;
-    stick.v = (stick.y - e.clientY) / 60;
+    stick.u = (e.clientX - stick.x) / 44;
+    stick.v = (stick.y - e.clientY) / 44;
+    const out = 30 / Math.max(1, Math.hypot(stick.u, stick.v));
+    $("#stick i").style.transform =
+      `translate(${stick.u * out}px, ${-stick.v * out}px)`;
   }
 };
 canvas.onpointerup =
   canvas.onpointercancel =
   canvas.onlostpointercapture =
     (e) => {
-      if (stick?.id === e.pointerId) stick = null;
+      if (stick?.id === e.pointerId) holdStick(null);
       if (drag?.id === e.pointerId) drag = null;
     };
 let last = performance.now(),
-  previousMessage,
   previousSecond,
   previousMeter;
 const clockLabel = $("time"),
-  meterLabel = $("#meter"),
-  statusLabel = $("footer"),
-  touchInput = matchMedia("(pointer:coarse)");
+  soundLabel = $("#sound"),
+  say = line($("#line")),
+  mode = line($("#mode")),
+  writeSound = line(soundLabel);
 const axis = (a, b) => Number(keys.has(a)) - Number(keys.has(b));
 function render(now) {
   const dt = Math.min(0.1, Math.max(0, (now - last) * 0.001));
   last = now;
   const t = (time.value += dt),
     age = t - since;
-  if (!active) {
+  if (startedAt === undefined) {
     up = 0.106 + 0.029 * Math.sin(t * 0.59);
     look = -0.251 + 0.021 * Math.sin(t * 0.53);
   }
-  const locked = stage === 1 && age < release;
-  if (locked) {
+  const calling = stage === 1 && age < release;
+  const locked = calling || !playing || stage === 4;
+  if (calling) {
     const u = T.MathUtils.smoothstep(age, 0, 0.49);
     x = T.MathUtils.lerp(callStart.x, -0.55, u);
     z = T.MathUtils.lerp(callStart.z, 0.83, u);
@@ -269,7 +389,7 @@ function render(now) {
         (T.MathUtils.smoothstep(age, 0.74, 1.32) -
           T.MathUtils.smoothstep(age, 3.16, 3.55)) -
       0.057 * Math.sin(kick * 33) * Math.exp(-kick * 9);
-  } else {
+  } else if (!locked) {
     look += axis("ArrowLeft", "ArrowRight") * dt * 1.96;
     up = T.MathUtils.clamp(
       up + axis("ArrowUp", "ArrowDown") * dt * 1.39,
@@ -284,7 +404,11 @@ function render(now) {
     s = axis("KeyD", "KeyA") + (stick?.u || 0),
     speed = locked
       ? 0
-      : (keys.has("ShiftLeft") || keys.has("ShiftRight") ? 2.88 : 1.58) /
+      : (keys.has("ShiftLeft") ||
+        keys.has("ShiftRight") ||
+        Math.hypot(stick?.u || 0, stick?.v || 0) > 1.7
+          ? 2.88
+          : 1.58) /
         Math.max(1, Math.hypot(f, s));
   vx = damp(vx, (s * Math.cos(yaw) - f * Math.sin(yaw)) * speed);
   vz = damp(vz, (-s * Math.sin(yaw) - f * Math.cos(yaw)) * speed);
@@ -315,9 +439,11 @@ function render(now) {
     .set(0, -0.14, -1)
     .applyQuaternion(camera.quaternion)
     .add(camera.position);
-  if (updateMonitor?.(t, camera, x, z, oldX, oldZ, stage === 0)) {
-    updateMonitor = null;
-  }
+  if (
+    !monitorDone &&
+    updateMonitor(t, camera, x, z, oldX, oldZ, playing && stage === 0)
+  )
+    monitorDone = startedAt !== undefined;
   // Leave the passage clear for a beat before the breaker trips.
   if (stage === 2 && age >= crossingDuration + 0.32) {
     stage = 3;
@@ -325,15 +451,24 @@ function render(now) {
     cutPower();
     play("snap", null, 0.71);
   }
-  const dark = stage === 3;
-  const exploring = stage === 0 || dark;
-  const outageAge = t - since;
+  // Let the last line be read before the camera gives out.
+  if (stage === 3 && t - route.readAt > 5) {
+    stage = 4;
+    outage = t - since;
+    since = endedAt = t;
+    play("static", null, 0.7);
+    play("slam", null, 0.5);
+  }
+  if (stage === 4 && playing && t - endedAt > 1.3) finish(t);
+  const dark = stage >= 3;
+  const exploring = playing && (stage === 0 || stage === 3);
+  const outageAge = t - since + (stage === 4 ? outage : 0);
   // Stop pending temporary outages from restoring power after the trip.
-  if (!dark) failure(t, stage === 0);
+  if (!dark) failure(t, playing && stage === 0);
   if (stage === 0 || (dark && outageAge > 5)) {
     strike(t);
 
-    if (t > breathAt) {
+    if (playing && t > breathAt) {
       play("breath", null, 0.62);
       breathAt = t + 14 + Math.random() * 24;
     }
@@ -354,6 +489,11 @@ function render(now) {
       : 1;
   if (dark) {
     signal.value *= chairScare(camera, outageAge, x, z, oldX, oldZ);
+    // The recording breaks up and goes black.
+    if (stage === 4)
+      signal.value *=
+        Math.max(0, 1 - (t - endedAt) / 0.9) *
+        (0.55 + 0.45 * Math.sin((t - endedAt) * 34));
     if (
       spunAt === undefined &&
       outageAge > 5 &&
@@ -393,36 +533,52 @@ function render(now) {
   whine?.(inSight);
   animateCrawler(pass);
   const touch = touchInput.matches;
-  if (dark) $("#use").hidden = false;
-  let msg = dark
-    ? !post.night.value && outageAge > 0.65 && outageAge < 8
-      ? touch
-        ? "Tap NV for night vision"
-        : "[ N ]  NIGHT VISION"
-      : route(camera, t, touch)
-    : stage === 2
-      ? ""
-      : stage === 1
-        ? age < 1.1
-          ? ""
-          : age < 3.25
-            ? "“I can hear you.”"
-            : age < release + 3
-              ? ""
-              : "“Behind you. By the floor.”"
-        : near()
-          ? (touch ? "USE" : "[ E ]") + "  ANSWER PHONE"
-          : !active && t < 4
-            ? touch
-              ? "LEFT MOVE   /   RIGHT LOOK"
-              : "WASD MOVE   SHIFT RUN   N NIGHT VISION   M SOUND   CLICK TO LOOK"
-            : t < 9 || (active && t < 14)
-              ? "Answer the phone at D7"
-              : "";
-  if (msg !== previousMessage) {
-    previousMessage = msg;
-    statusLabel.innerHTML = msg ? "<span>" + msg + "</span>" : "";
+  camera.getWorldDirection(facing);
+  let msg = "",
+    kind,
+    ready = false;
+  if (playing && stage === 0) {
+    ready = near();
+    msg = ready
+      ? (touch ? "USE" : "[ E ]") + "  ANSWER PHONE"
+      : "Answer the phone at D7  /  " + toPhone(camera, facing, t);
+    kind = ready ? msg : "phone";
+  } else if (stage === 1) {
+    if (age > 1.1 && age < 3.25) msg = "“I can hear you.”";
+    else if (age > release + 1.2)
+      msg =
+        age < release + 5.7
+          ? "“Behind you. By the floor.”"
+          : touch
+            ? "Turn around  /  swipe with your right thumb"
+            : "Turn around";
+  } else if (stage === 3) {
+    const next = route(camera, t, touch);
+    if (nightUsed || route.near || outageAge > 14) {
+      msg = next;
+      ready = route.near;
+      kind = ready ? next : "file" + route.step;
+    } else if (outageAge > 0.65)
+      msg = touch ? "Tap NV for night vision" : "[ N ]  NIGHT VISION";
   }
+  say(msg, kind);
+  mode(
+    post.night.value
+      ? "NV ON"
+      : playing &&
+          !touch &&
+          !calling &&
+          !freeLook &&
+          t - startedAt > 1.5 &&
+          document.pointerLockElement !== canvas
+        ? "CLICK TO LOOK AROUND"
+        : "",
+  );
+  if (ready !== $("#use").classList.contains("ready"))
+    $("#use").classList.toggle("ready", ready);
+  const needsNight = playing && stage === 3 && !nightUsed;
+  if (needsNight !== $("#nv").classList.contains("ready"))
+    $("#nv").classList.toggle("ready", needsNight);
   const second = Math.floor(t);
   if (second !== previousSecond) {
     previousSecond = second;
@@ -431,23 +587,40 @@ function render(now) {
       .slice(0, 19)
       .replace("T", " ");
   }
-  const meter =
-    ctx?.state === "running"
-      ? "L " +
-        "▮".repeat(4 + Math.floor(Math.random() * 4)) +
-        "\nR " +
-        "▮".repeat(4 + Math.floor(Math.random() * 4))
-      : "MUTED  [M]";
+  const level = 4 + Math.floor(3 * Math.abs(Math.sin(Math.floor(t * 7) * 12.9)));
+  const meter = !soundOn
+    ? "SOUND OFF" + (touch ? "" : "  [M]")
+    : ctx?.state === "running"
+      ? "SOUND ON  " + "▮".repeat(level) + "▯".repeat(7 - level)
+      : "SOUND ON";
   if (meter !== previousMeter) {
     previousMeter = meter;
-    meterLabel.innerText = meter;
+    writeSound(meter, soundOn);
+    soundLabel.ariaPressed = soundOn;
   }
   post.draw(scene, camera, dt);
   if (!firstFrame) {
     firstFrame = true;
-    document.querySelector("#startup").remove();
+    const startup = $("#startup");
+    startup.classList.add("gone");
+    setTimeout(() => startup.remove(), 600);
+    show("title");
     window.OWA?.ready();
   }
 }
+/** The end of the shift: how long the recording ran, and the way back in. */
+function finish(t) {
+  playing = false;
+  document.exitPointerLock?.();
+  freeLook = drag = null;
+  holdStick(null);
+  const secs = Math.floor(endedAt - startedAt);
+  $("#result").textContent =
+    "Unit 0614 was reported missing at 01:27. You were wearing the camera. " +
+    `The recording ran for ${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, "0")}.`;
+  show("ending");
+}
 let firstFrame = false;
+post.prepare(scene, camera);
+if (soundOn) listen();
 renderer.setAnimationLoop(render);

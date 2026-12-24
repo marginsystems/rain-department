@@ -151,6 +151,7 @@ export function pickup(scene, receiver, play) {
       glove.visible =
       sleeve.visible =
         t >= 0 && t < release;
+    if (t < 0) previous = -1; // ready for the next call
     if (t < 0 || previous >= release) return;
     for (const [at, id, level] of [
       [0.68, "lift", 0.54],

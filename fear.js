@@ -84,8 +84,8 @@ export function encounters(play) {
     return { pass: gone ? null : p, inSight };
   };
 }
-export function failures(fixtures, play) {
-  let next = 8 + Math.random() * 12,
+export function failures(fixtures, play, now = 0) {
+  let next = now + 8 + Math.random() * 12,
     restore = 0,
     broken;
   return (t, enabled) => {

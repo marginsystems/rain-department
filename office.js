@@ -857,11 +857,20 @@ export function office(scene, mapsBaked, time, flash) {
     mesh.castShadow = mesh.receiveShadow = !m.isMeshBasicMaterial;
     scene.add(mesh);
   }
+  const full = circuit.map((item) =>
+    item.isLight ? item.intensity : item.color.clone(),
+  );
+  function restorePower() {
+    circuit.forEach((item, i) => {
+      if (item.isLight) item.intensity = full[i];
+      else item.color.copy(full[i]);
+    });
+  }
   function cutPower() {
     for (const item of circuit) {
       if (item.isLight) item.intensity = 0;
       else item.color.setHex(0x11161a);
     }
   }
-  return { fixtures, handset, cutPower, swivel, folder };
+  return { fixtures, handset, cutPower, restorePower, swivel, folder };
 }

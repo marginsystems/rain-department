@@ -1,4 +1,5 @@
 import { Vector3 } from "three";
+import { wayTo } from "./guide.js";
 
 // The rear storage lines stop short of both side aisles.
 export function storage(x, z) {
@@ -11,29 +12,35 @@ export function records(play, folder) {
     {
       x: 0,
       z: -7.19,
-      hint: "Find file 0614 beside the water cooler",
+      stand: [0, -6.34],
+      hint: "Find file 0614 in Archives",
       prompt: "TAKE FILE 0614",
     },
     {
       x: 2.86,
       z: 0.36,
-      hint: "Return file 0614 to desk D8",
+      stand: [2.8, 1.5],
+      hint: "Take file 0614 to desk D8",
       prompt: "OPEN FILE 0614",
     },
   ];
-  let index = 0,
-    readAt;
-  return (camera, t, touch, action = false) => {
-    const spot = stops[index];
-    if (!spot)
-      return t - readAt < 6
-        ? "UNIT 0614   /   REPORTED MISSING   /   01:27"
-        : "";
+  for (const stop of stops)
+    stop.way = wayTo(stop.stand, [stop.x, stop.z]);
+  let index = 0;
+  const visit = (camera, t, touch, action = false) => {
+    const spot = stops[index],
+      held = visit.near;
+    visit.near = false;
+    if (!spot) return "UNIT 0614   /   REPORTED MISSING   /   01:27";
     const dx = spot.x - camera.position.x,
       dz = spot.z - camera.position.z;
     camera.getWorldDirection(facing);
     const d = Math.hypot(dx, dz);
-    const near = d < 1.46 && dz < 0 && facing.x * dx + facing.z * dz > 0.52 * d;
+    // Once in reach it stays in reach through a small drift, so a press still counts.
+    const near =
+      d < (held ? 1.75 : 1.46) &&
+      dz < 0 &&
+      facing.x * dx + facing.z * dz > (held ? 0.2 : 0.52) * d;
     if (near && action) {
       play(index ? "slam" : "lift", spot, 0.29);
       folder.visible = index === 1;
@@ -42,37 +49,17 @@ export function records(play, folder) {
         folder.rotation.y = -0.21;
       }
       if (++index === 2) {
-        readAt = t;
+        visit.readAt = t;
         play("breath", null, 0.6);
       }
       return "";
     }
+    visit.near = near;
+    visit.step = index;
     if (near) return (touch ? "USE" : "[ E ]") + "  " + spot.prompt;
-    // Wide cubicle banks have continuous backs. Lead the player around an end.
-    const eye = camera.position;
-    const outside = Math.abs(eye.x) > 7.13;
-    if (!index && eye.z > -4.42)
-      return outside
-        ? "Follow the side aisle toward D2  /  ARCHIVES"
-        : "Reach the side aisle  /  ARCHIVES beyond D2";
-    if (index && eye.z < 0.61)
-      return outside
-        ? "Follow the side aisle to D9  /  D8"
-        : "Carry 0614 around the row via the side aisle";
-    const bearing = Math.atan2(
-      facing.z * dx - facing.x * dz,
-      facing.x * dx + facing.z * dz,
-    );
-    const cue =
-      Math.abs(bearing) > 2.42
-        ? "TURN AROUND"
-        : Math.abs(bearing) < 0.34
-          ? "AHEAD"
-          : bearing > 0
-            ? "LEFT"
-            : "RIGHT";
-    return spot.hint + "  /  " + cue;
+    return spot.hint + "  /  " + spot.way(camera, facing, t);
   };
+  return visit;
 }
 
 export function archives({ box, soft, tube, steel, black, ivory, mat, sign }) {
