@@ -1,3 +1,4 @@
+import { REMIX } from "./remix.config.js";
 import { records } from "./records.js";
 import { mannequin } from "./motion.js";
 import { seated } from "./seated.js";
@@ -23,7 +24,10 @@ renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = T.PCFShadowMap;
 const scene = new T.Scene(),
   camera = new T.PerspectiveCamera(68, 1, 0.035, 38);
-scene.fog = new T.FogExp2(0x050810, 0.129);
+scene.fog = new T.FogExp2(
+  REMIX.office.fogColor,
+  REMIX.office.fogDensity,
+);
 const time = { value: 0 },
   flash = { value: 0 };
 const maps = lighting(scene);
@@ -52,7 +56,7 @@ const { strike, reflection } = storm(
 );
 const updateMonitor = monitorFlash(scene, play);
 let monitorDone = false;
-const moon = new T.SpotLight(0xc9e2f5, 16, 7, 0.99, 0.82, 1.65);
+const moon = new T.SpotLight(REMIX.storm.cloudLight, 16, 7, 0.99, 0.82, 1.65);
 moon.position.set(-0.23, 2.8, 0.75);
 moon.castShadow = true;
 moon.shadow.mapSize.set(2048, 2048);
@@ -61,9 +65,15 @@ moon.shadow.normalBias = 0.006;
 moon.shadow.autoUpdate = false;
 moon.shadow.needsUpdate = true;
 scene.add(moon, new T.HemisphereLight(0xb5d6ff, 0x64545a, 0.04));
-const torch = new T.SpotLight(0xffefdb, 2.03, 7, 0.62, 1);
+const torch = new T.SpotLight(
+  REMIX.player.torchColor,
+  REMIX.player.torchStrength,
+  7,
+  0.62,
+  1,
+);
 scene.add(torch, torch.target);
-const phone = new T.PointLight(0xff6a27, 0, 0.68);
+const phone = new T.PointLight(REMIX.phone.lightColor, 0, 0.68);
 phone.position.set(-0.6, 1.08, 0.31);
 scene.add(phone);
 const chairScare = seated(scene, play, mannequin);
@@ -144,8 +154,8 @@ function listen() {
   const samples = buf.getChannelData(0);
   for (let i = 0; i < samples.length; i++) samples[i] = Math.random() * 2 - 1;
   for (const [freq, level] of [
-    [450, 0.086],
-    [3100, 0.017],
+    [450, REMIX.sound.rainLow],
+    [3100, REMIX.sound.rainHigh],
   ]) {
     const src = ctx.createBufferSource(),
       filter = ctx.createBiquadFilter(),
@@ -160,7 +170,7 @@ function listen() {
   ring = ctx.createGain();
   ring.gain.value = 0;
   ring.connect(ctx.destination);
-  for (const freq of [442, 481]) {
+  for (const freq of REMIX.phone.ringTones) {
     const osc = ctx.createOscillator();
     osc.frequency.value = freq;
     osc.connect(ring);
@@ -407,8 +417,8 @@ function render(now) {
       : (keys.has("ShiftLeft") ||
         keys.has("ShiftRight") ||
         Math.hypot(stick?.u || 0, stick?.v || 0) > 1.7
-          ? 2.88
-          : 1.58) /
+          ? REMIX.player.runSpeed
+          : REMIX.player.walkSpeed) /
         Math.max(1, Math.hypot(f, s));
   vx = damp(vx, (s * Math.cos(yaw) - f * Math.sin(yaw)) * speed);
   vz = damp(vz, (-s * Math.sin(yaw) - f * Math.cos(yaw)) * speed);
@@ -423,7 +433,8 @@ function render(now) {
   step += Math.min(2.13, walk) * dt * 5.3;
   camera.position.set(
     x + 0.017 * Math.sin(t * 0.73) + walk * 0.016 * Math.sin(step),
-    1.22 + 0.012 * Math.sin(t * 1.8) + walk * 0.018 * Math.sin(step * 2),
+    REMIX.player.eyeHeight +
+      0.012 * Math.sin(t * 1.8) + walk * 0.018 * Math.sin(step * 2),
     z + 0.014 * Math.cos(t * 0.85),
   );
   camera.rotation.set(
@@ -452,7 +463,7 @@ function render(now) {
     play("snap", null, 0.71);
   }
   // Let the last line be read before the camera gives out.
-  if (stage === 3 && t - route.readAt > 5) {
+  if (stage === 3 && t - route.readAt > REMIX.power.endAfterReading) {
     stage = 4;
     outage = t - since;
     since = endedAt = t;
@@ -476,7 +487,11 @@ function render(now) {
   answer(stage === 1 ? age : -1, camera.position);
 
   moon.intensity = (dark ? 1.35 : 10.8) + flash.value * 36;
-  torch.intensity = dark ? (post.night.value ? 1.48 : 0) : 2.03;
+  torch.intensity = dark
+    ? post.night.value
+      ? REMIX.player.torchStrengthNight
+      : 0
+    : REMIX.player.torchStrength;
   // Retain residual storm light and allow the sensor to recover in darkness.
   signal.value =
     dark && !post.night.value
@@ -509,9 +524,14 @@ function render(now) {
       swivel.rotation.y = 1.15 * (1 - Math.exp(-5 * a) * Math.cos(7 * a));
     }
   }
-  const call = stage === 0 && t % 3.7 < 1.21;
+  const call = stage === 0 && t % REMIX.phone.ringEvery < REMIX.phone.ringSeconds;
   phone.intensity = call ? 0.048 + 0.019 * Math.sin(t * 30) : 0;
-  if (ring) ring.gain.setTargetAtTime(call ? 0.017 : 0, ctx.currentTime, 0.04);
+  if (ring)
+    ring.gain.setTargetAtTime(
+      call ? REMIX.sound.ring : 0,
+      ctx.currentTime,
+      0.04,
+    );
   if (
     stage === 1 &&
     age > release &&
@@ -540,15 +560,15 @@ function render(now) {
   if (playing && stage === 0) {
     ready = near();
     msg = ready
-      ? (touch ? "USE" : "[ E ]") + "  ANSWER PHONE"
-      : "Answer the phone at D7  /  " + toPhone(camera, facing, t);
+      ? (touch ? "USE" : "[ E ]") + "  " + REMIX.texts.answer
+      : REMIX.texts.goPhone + "  /  " + toPhone(camera, facing, t);
     kind = ready ? msg : "phone";
   } else if (stage === 1) {
-    if (age > 1.1 && age < 3.25) msg = "“I can hear you.”";
+    if (age > 1.1 && age < 3.25) msg = REMIX.texts.voice;
     else if (age > release + 1.2)
       msg =
         age < release + 5.7
-          ? "“Behind you. By the floor.”"
+          ? REMIX.texts.warning
           : touch
             ? "Turn around  /  swipe with your right thumb"
             : "Turn around";
@@ -616,8 +636,8 @@ function finish(t) {
   holdStick(null);
   const secs = Math.floor(endedAt - startedAt);
   $("#result").textContent =
-    "Unit 0614 was reported missing at 01:27. You were wearing the camera. " +
-    `The recording ran for ${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, "0")}.`;
+    REMIX.texts.ending +
+    ` The recording ran for ${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, "0")}.`;
   show("ending");
 }
 let firstFrame = false;

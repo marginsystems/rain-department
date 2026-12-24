@@ -1,3 +1,4 @@
+import { REMIX } from "./remix.config.js";
 import * as T from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 
@@ -54,26 +55,27 @@ function build(root, contact) {
   if (contact) fork(root, new T.Vector3(-0.1, 1.193, -0.11), 0.011, 1);
   return mergeGeometries(paths);
 }
+const { firstLightning, nextLightning, hitsMonitor } = REMIX.storm;
 export function lightning(scene, flash, origin, play) {
   const material = new T.MeshBasicMaterial({
     transparent: true,
     depthWrite: false,
     blending: T.AdditiveBlending,
-    color: new T.Color(5, 8, 15),
+    color: new T.Color(...REMIX.storm.boltColor),
     fog: false,
   });
   const arc = new T.Mesh(new T.BufferGeometry(), material);
   arc.renderOrder = 2;
   scene.add(arc);
   let last = -100,
-    next = 2.1 + Math.random() * 2,
+    next = firstLightning[0] + Math.random() * firstLightning[1],
     contact = false,
     first = true;
   return (t, enabled = true) => {
     if (enabled && t >= next) {
       last = t;
-      next = t + 7 + Math.random() * 13;
-      contact = first || Math.random() < 0.36;
+      next = t + nextLightning[0] + Math.random() * nextLightning[1];
+      contact = first || Math.random() < hitsMonitor;
       first = false;
       origin.value.set(0.08, 2.71, 0.34);
       arc.geometry.dispose();

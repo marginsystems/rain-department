@@ -1,3 +1,4 @@
+import { REMIX } from "./remix.config.js";
 import assets from "./assets.js";
 import { Vector3 } from "three";
 export function mix(ctx, camera) {
@@ -81,7 +82,7 @@ export function tension(ctx) {
   const out = ctx.createGain();
   out.gain.value = 0;
   out.connect(ctx.destination);
-  for (const hz of [1413, 1425, 2117]) {
+  for (const hz of REMIX.sound.dreadTones) {
     const osc = ctx.createOscillator();
     osc.frequency.value = hz;
     osc.connect(out);
@@ -92,7 +93,7 @@ export function tension(ctx) {
     if (on === visible) return;
     on = visible;
     out.gain.setTargetAtTime(
-      on ? 0.009 : 0,
+      on ? REMIX.sound.dread : 0,
       ctx.currentTime,
       on ? 0.035 : 0.009,
     );

@@ -1,4 +1,7 @@
+import { REMIX } from "./remix.config.js";
 import { Vector3, MathUtils } from "three";
+
+const { firstGlimpse, nextGlimpse, glimpseSpeed } = REMIX.crawler;
 
 // Clear corridors between rows, plus the two side aisles. Reserve room for
 // the extended hands and trailing feet on both ends of each short run.
@@ -26,7 +29,7 @@ function routes(open) {
 export function sightings(open, random = Math.random) {
   const paths = routes(open);
   const screen = new Vector3();
-  let remaining = 2 + random() * 3,
+  let remaining = firstGlimpse[0] + random() * firstGlimpse[1],
     active = null,
     retry = 0;
   function select(camera) {
@@ -90,11 +93,11 @@ export function sightings(open, random = Math.random) {
       active = select(camera);
       retry = 0.19;
       if (!active) return null;
-      remaining = 9 + random() * 15;
+      remaining = nextGlimpse[0] + random() * nextGlimpse[1];
     }
     const { x, z, dx, dz, side } = active;
     active.age += dt;
-    const d = active.age * 3.5;
+    const d = active.age * glimpseSpeed;
     const px = x + dx * d,
       pz = z + dz * d;
     camera.updateMatrixWorld();

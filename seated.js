@@ -1,3 +1,4 @@
+import { REMIX } from "./remix.config.js";
 import * as T from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 
@@ -9,10 +10,10 @@ function fallback(body) {
   body.position.y = 0.523;
   head.position.set(0, 0.581, -0.093);
   body.add(head);
-  const suit = 0x262b33,
-    cloth = 0x454b51,
-    porcelain = 0xb9b5a6,
-    dark = 0x151618;
+  const suit = REMIX.sitter.suitColor,
+    cloth = REMIX.sitter.clothColor,
+    porcelain = REMIX.sitter.skinColor,
+    dark = REMIX.sitter.darkColor;
   const pieces = new Map();
   function part(parent, g, color) {
     if (!pieces.has(parent)) pieces.set(parent, []);
@@ -135,7 +136,7 @@ export function seated(scene, play, mannequin) {
   const direction = new T.Vector3();
   let firstSeen, turn, gone, targetAngle;
   const tick = (camera, age, x, z, oldX, oldZ) => {
-    if (age < 30) return 1;
+    if (age < REMIX.sitter.waitSeconds) return 1;
     if (gone !== undefined) return age - gone < 0.075 ? 0.08 : 1;
     if (turn === undefined) {
       // Both D6 and D8 face -Z. Confine the sightline to their open aisles.

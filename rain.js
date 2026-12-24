@@ -1,3 +1,4 @@
+import { REMIX } from "./remix.config.js";
 import * as T from "three";
 import assets from "./assets.js";
 const hits = new Uint16Array(assets["rain.bin"].buffer);
@@ -16,7 +17,7 @@ export function rain(scene, time, flash, viewport, field) {
     drops.push(x, y, z);
     params.push(r, phase, type);
   }
-  for (let i = 0; i < 2950; i++) {
+  for (let i = 0; i < REMIX.storm.drops; i++) {
     const x = (Math.random() - 0.5) * 2.36,
       z = Math.random() * 1.69 - 0.38;
     const y = receiver(x, z);
@@ -26,7 +27,7 @@ export function rain(scene, time, flash, viewport, field) {
     for (let k = 0; k < 4; k++) add(x, y, z, r, phase, k + 2.0);
   }
   const cuts = [];
-  for (let i = 0; i < 32; i++) {
+  for (let i = 0; i < REMIX.storm.streams; i++) {
     const x = Math.random() * 2.248 - 1.124;
     const width = 0.001 + Math.random() ** 2 * 0.006;
     const length = 0.021 + 0.41 * Math.random() ** 3;

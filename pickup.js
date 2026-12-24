@@ -1,3 +1,4 @@
+import { REMIX } from "./remix.config.js";
 import { grain } from "./surface.js";
 import { leftHand } from "./left-hand.js";
 import * as T from "three";
@@ -10,12 +11,12 @@ export function pickup(scene, receiver, play) {
   const grainMaps = grain();
   const skin = new T.MeshStandardMaterial({
     ...grainMaps,
-    color: 0x3d3832,
+    color: REMIX.player.gloveColor,
     roughness: 0.61,
   });
   const fabric = new T.MeshStandardMaterial({
     ...grain(true),
-    color: 0x253240,
+    color: REMIX.player.sleeveColor,
     roughness: 1,
   });
   // Give only the moving receiver a fine moulded surface. The shared office

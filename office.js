@@ -1,3 +1,4 @@
+import { REMIX } from "./remix.config.js";
 import { archives } from "./records.js";
 import { partitionFinishes, partitions } from "./partitions.js";
 import { peripherals } from "./peripherals.js";
@@ -117,7 +118,7 @@ export function office(scene, mapsBaked, time, flash) {
   const black = 0x17191b,
     steel = mat(0x858989, 2),
     ivory = mat(0xc2bfa9, 2),
-    navy = mat(0x314d70, 1);
+    navy = mat(REMIX.office.chairColors[1], 1);
   const inputDevices = peripherals({
     canvas,
     shape,
@@ -449,7 +450,7 @@ export function office(scene, mapsBaked, time, flash) {
       2.29,
       0.064,
       0.835,
-      receiver(mat(0x737e7b, 2), "desk"),
+      receiver(mat(REMIX.office.deskColor, 2), "desk"),
       0.012,
     );
     cabinet(-0.885, 0.015, 2, 0.466);
@@ -677,9 +678,12 @@ export function office(scene, mapsBaked, time, flash) {
       0.63, -0.11, 0.44,
     ][number];
     const vinyl = wet(
-      [mat(0x653733, 1), navy, mat(0x263333, 1), mat(0x656153, 1)][
-        number === 7 ? 1 : number % 4
-      ],
+      [
+        mat(REMIX.office.chairColors[0], 1),
+        navy,
+        mat(REMIX.office.chairColors[2], 1),
+        mat(REMIX.office.chairColors[3], 1),
+      ][number === 7 ? 1 : number % 4],
       "vinyl",
     );
     const chair = (u, y, v, w, h, d, m, r = 0.012, tilt = 0) =>
@@ -737,7 +741,7 @@ export function office(scene, mapsBaked, time, flash) {
   });
   const folder = new T.Mesh(
     new RoundedBoxGeometry(0.398, 0.042, 0.286, 1, 0.006),
-    mat(0xcf9036, 1),
+    mat(REMIX.office.folderColor, 1),
   );
   folder.position.set(0, 1.047, -7.284);
   folder.rotation.y = -0.11;
@@ -780,8 +784,8 @@ export function office(scene, mapsBaked, time, flash) {
       i * 0.11,
     );
   for (let s of [-1, 1]) {
-    box(0, 2, s * 8, 17, 4, 0.14, 0x6b7878);
-    box(s * 8, 2, 0, 0.14, 4, 16, 0x687275);
+    box(0, 2, s * 8, 17, 4, 0.14, REMIX.office.wallColor);
+    box(s * 8, 2, 0, 0.14, 4, 16, REMIX.office.sideWallColor);
     for (let z = -7; z < 8; z += 2) {
       box(s * 7.91, 2, z, 0.05, 1.95, 1.85, black);
       for (let j = 0; j < 23; j++)
@@ -842,7 +846,11 @@ export function office(scene, mapsBaked, time, flash) {
           if (on) circuit.push(bulb);
           box(x, 3.765, z, 0.8, 0.02, 0.5, bulb);
           box(x, 3.74, z, 0.816, 0.05, 0.012, steel);
-          const light = new T.PointLight(0xc6e6ff, j === 0 ? 3.6 : 0.52, 5);
+          const light = new T.PointLight(
+            REMIX.office.lampColor,
+            j === 0 ? 3.6 : 0.52,
+            5,
+          );
           light.position.set(x, 3.5, z);
           if ((!mapsBaked || on) && Math.abs(x) < 3 && Math.abs(z) < 5) {
             scene.add(light);

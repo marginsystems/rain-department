@@ -4,6 +4,7 @@
   "description": "A first-person Three.js horror short set in a flooded records office.",
   "scripts": {
     "dev": "vite",
+    "test": "node --test",
     "build": "vite build --base=./",
     "predev": "node pack.mjs",
     "prebuild": "node pack.mjs"

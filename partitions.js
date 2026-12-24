@@ -1,9 +1,10 @@
+import { REMIX } from "./remix.config.js";
 import { MeshStandardMaterial } from "three";
 
 // Keep wear independent of the random sequence used for papers and desk props.
 // Paint it once onto the cloth so it filters with the weave at a distance.
 export function partitionFinishes(canvas, fibers) {
-  return [0x414a50, 0x454843, 0x39434e].map((color, style) => {
+  return REMIX.office.partitionColors.map((color, style) => {
     let seed = 4763 + style * 473;
     const random = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
     const map = canvas(1024, 1024, (c) => {

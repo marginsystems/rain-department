@@ -1,3 +1,4 @@
+import { REMIX } from "./remix.config.js";
 import { Vector3 } from "three";
 import { wayTo } from "./guide.js";
 
@@ -13,15 +14,15 @@ export function records(play, folder) {
       x: 0,
       z: -7.19,
       stand: [0, -6.34],
-      hint: "Find file 0614 in Archives",
-      prompt: "TAKE FILE 0614",
+      hint: REMIX.texts.goFile,
+      prompt: REMIX.texts.takeFile,
     },
     {
       x: 2.86,
       z: 0.36,
       stand: [2.8, 1.5],
-      hint: "Take file 0614 to desk D8",
-      prompt: "OPEN FILE 0614",
+      hint: REMIX.texts.goDesk,
+      prompt: REMIX.texts.openFile,
     },
   ];
   for (const stop of stops)
@@ -31,7 +32,7 @@ export function records(play, folder) {
     const spot = stops[index],
       held = visit.near;
     visit.near = false;
-    if (!spot) return "UNIT 0614   /   REPORTED MISSING   /   01:27";
+    if (!spot) return REMIX.texts.lastLine;
     const dx = spot.x - camera.position.x,
       dz = spot.z - camera.position.z;
     camera.getWorldDirection(facing);

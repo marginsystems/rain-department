@@ -10,6 +10,10 @@ Open Web Arcade features Rain Department in its list of [open-source horror game
 
 Press Start shift, then use WASD to move, hold Shift to run, toggle night vision with N, look with the mouse or arrows, press Esc to release the cursor, and press E to answer. On touchscreens, drag on the left to walk (farther to run), swipe on the right to look and tap USE to answer or NV for night vision. Sound starts with the shift. Press M or tap the sound label to turn it off. Contains lightning and a sudden scare.
 
+## Remix it
+
+Want the crawler to be a cat, or a faster walk through harder rain? [`REMIX.md`](REMIX.md) is a short guide for you or your AI agent: how the game is built, and which file holds what. The fun numbers, colors and words are in `remix.config.js`. Publish your version at [openwebarcade.com/games/rain-department/remix](https://openwebarcade.com/games/rain-department/remix).
+
 ## Local development
 
 Use Node.js 22.12+ and a WebGL 2 browser with floating point render targets.

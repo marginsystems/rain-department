@@ -1,3 +1,4 @@
+import { REMIX } from "./remix.config.js";
 import { Vector3, MathUtils } from "three";
 import { open } from "./floor.js";
 export function visible(camera, p) {
@@ -32,7 +33,8 @@ export function visible(camera, p) {
   }
   return false;
 }
-export const crossingDuration = 2.23;
+export const crossingDuration = REMIX.crawler.crossingSeconds;
+const { firstFlicker, nextFlicker, flickerSeconds } = REMIX.power;
 export function encounters(play) {
   let left = 0,
     used = false,
@@ -53,7 +55,7 @@ export function encounters(play) {
     }
     let p = passing;
     if (stage === 0 && used && t - left < 0.68) {
-      const d = (t - left) * 3.8;
+      const d = (t - left) * REMIX.crawler.firstSpeed;
       p = {
         x: -2.53 - d,
         z: 1.83,
@@ -63,7 +65,7 @@ export function encounters(play) {
       };
     }
     if (stage === 2 && elapsed < crossingDuration) {
-      const d = elapsed * 4.1;
+      const d = elapsed * REMIX.crawler.crossingSpeed;
       p = {
         x: -4.45 + d,
         z: 4.32,
@@ -85,7 +87,7 @@ export function encounters(play) {
   };
 }
 export function failures(fixtures, play, now = 0) {
-  let next = now + 8 + Math.random() * 12,
+  let next = now + firstFlicker[0] + Math.random() * firstFlicker[1],
     restore = 0,
     broken;
   return (t, enabled) => {
@@ -95,9 +97,9 @@ export function failures(fixtures, play, now = 0) {
       broken = null;
     }
     if (!enabled || t < next || !fixtures.length) return;
-    next = t + 16 + Math.random() * 24;
+    next = t + nextFlicker[0] + Math.random() * nextFlicker[1];
     broken = fixtures[Math.floor(Math.random() * fixtures.length)];
-    restore = t + 3 + Math.random() * 6;
+    restore = t + flickerSeconds[0] + Math.random() * flickerSeconds[1];
     broken.base = broken.light.intensity;
     broken.light.intensity = 0;
     broken.bulb.color.setHex(0x25272a);

@@ -1,3 +1,4 @@
+import { REMIX } from "./remix.config.js";
 import { mannequin } from "./motion.js";
 import * as T from "three";
 const v = (...xyz) => new T.Vector3(...xyz);
@@ -14,7 +15,7 @@ export function createCrawler(scene) {
       surfaces.add(o.material);
     }
   });
-  const rim = new T.PointLight(0xb8daff, 0, 2.75);
+  const rim = new T.PointLight(REMIX.crawler.lightColor, 0, 2.75);
   rim.position.set(-0.34, 1.29, 4.74);
   scene.add(rim);
   const shadow = new T.Mesh(
@@ -44,7 +45,7 @@ export function createCrawler(scene) {
       body.position.set(passing.x, 0, passing.z);
       body.rotation.y = passing.angle;
       rim.position.set(passing.x, 1.34, passing.z);
-      rim.intensity = 0.94 * passing.strength;
+      rim.intensity = REMIX.crawler.lightStrength * passing.strength;
       pose(passing.distance, passing.glance ?? 0.28 * passing.strength);
       return;
     }
@@ -54,13 +55,16 @@ export function createCrawler(scene) {
 }
 function procedural(body) {
   const enamel = new T.MeshStandardMaterial({
-    color: 0x535557,
+    color: REMIX.crawler.bodyColor,
     roughness: 0.36,
     metalness: 0.12,
   });
-  const mask = new T.MeshStandardMaterial({ color: 0x92958b, roughness: 0.32 });
+  const mask = new T.MeshStandardMaterial({
+    color: REMIX.crawler.faceColor,
+    roughness: 0.32,
+  });
   const joint = new T.MeshStandardMaterial({
-    color: 0x171819,
+    color: REMIX.crawler.jointColor,
     roughness: 0.64,
   });
   function shell(profile, depth = 1, material = enamel) {
