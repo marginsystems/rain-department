@@ -59,7 +59,7 @@ export const REMIX = {
     firstFlicker: [8, 12], // seconds until a ceiling lamp drops out. 2 to 40
     nextFlicker: [16, 24], // seconds between dropouts. 4 to 60
     flickerSeconds: [3, 6], // how long the lamp stays dark. 0.5 to 15
-    endAfterReading: 5, // seconds to read the last line before the end. 3 to 15
+    endAfterReading: 5, // seconds to read the last line before the hunt. 3 to 15
   },
 
   office: {
@@ -92,6 +92,11 @@ export const REMIX = {
     takeFile: "TAKE FILE 0614",
     goDesk: "Take file 0614 to desk D8",
     openFile: "OPEN FILE 0614",
+    lost: "UNIT 0614   /   SIGNAL LOST",
+    lookAway: "LOOK AWAY",
+    aisle: "Look down the aisle",
+    returnPhone: "Cut the line at D7",
+    disconnect: "CUT THE LINE",
     lastLine: "UNIT 0614   /   REPORTED MISSING   /   01:27",
     ending:
       "Unit 0614 was reported missing at 01:27. You were wearing the camera.",

@@ -1,4 +1,6 @@
 import { REMIX } from "./remix.config.js";
+import { hunt } from "./hunt.js";
+import { witness } from "./witness.js";
 import { records } from "./records.js";
 import { mannequin } from "./motion.js";
 import { seated } from "./seated.js";
@@ -78,7 +80,16 @@ phone.position.set(-0.6, 1.08, 0.31);
 scene.add(phone);
 const chairScare = seated(scene, play, mannequin);
 const filed = { position: folder.position.clone(), turn: folder.rotation.y };
-let route = records(play, folder);
+const woman = witness(scene, play);
+let hunter = hunt(play), dead = false, escaped = false, chasing = false;
+function fileChanged(step, t) {
+  if (step === 1) woman.start(t, camera);
+  else {
+    chairScare.reset();
+    hunter.arm(t, REMIX.power.endAfterReading);
+  }
+}
+let route = records(play, folder, fileChanged);
 // Where one stands to answer the phone at D7, and the phone.
 const toPhone = wayTo([-0.55, 0.83], [-0.59, 0.15]);
 const facing = new T.Vector3();
@@ -131,7 +142,10 @@ let yaw = -0.251,
 try {
   soundOn = localStorage.getItem("rain-department.sound") !== "off";
 } catch {} // no storage in the arcade's frame
+const silent = new URLSearchParams(location.search).has("muted");
+if (silent) soundOn = false;
 function sound(on) {
+  if (silent) return;
   soundOn = on;
   try {
     localStorage.setItem("rain-department.sound", on ? "on" : "off");
@@ -188,7 +202,14 @@ function near() {
 function use() {
   if (!playing) return;
   if (stage === 3) {
-    route(camera, time.value, touchInput.matches, true);
+    if (route.readAt === undefined) route(camera, time.value, touchInput.matches, true);
+    else if (escaped && !dead && !chasing && near()) {
+      stage = 4;
+      outage = time.value - since;
+      since = endedAt = time.value;
+      play("static", null, 0.7);
+      play("slam", null, 0.5);
+    }
     return;
   }
   if (stage === 0 && near()) {
@@ -225,7 +246,10 @@ function begin() {
     monitorDone = false;
     encounter = encounters(play);
     glimpse = sightings(open);
-    route = records(play, folder);
+    woman.reset();
+    hunter = hunt(play);
+    dead = escaped = chasing = false;
+    route = records(play, folder, fileChanged);
     post.night.value = 0;
   }
   failure = failures(fixtures, play, t);
@@ -390,7 +414,7 @@ function render(now) {
     look = -0.251 + 0.021 * Math.sin(t * 0.53);
   }
   const calling = stage === 1 && age < release;
-  const locked = calling || !playing || stage === 4;
+  const locked = dead || calling || !playing || stage === 4;
   if (calling) {
     const u = T.MathUtils.smoothstep(age, 0, 0.49);
     x = T.MathUtils.lerp(callStart.x, -0.55, u);
@@ -472,24 +496,18 @@ function render(now) {
     cutPower();
     play("snap", null, 0.71);
   }
-  // Let the last line be read before the camera gives out.
-  if (stage === 3 && t - route.readAt > REMIX.power.endAfterReading) {
-    stage = 4;
-    outage = t - since;
-    since = endedAt = t;
-    play("static", null, 0.7);
-    play("slam", null, 0.5);
-  }
+  const returned = route.readAt !== undefined;
+  const crying = woman.update(t, camera);
   if (stage === 4 && playing && t - endedAt > 1.3) finish(t);
   const dark = stage >= 3;
-  const exploring = playing && (stage === 0 || stage === 3);
+  const exploring = playing && !crying && !returned && (stage === 0 || stage === 3);
   const outageAge = t - since + (stage === 4 ? outage : 0);
   // Stop pending temporary outages from restoring power after the trip.
   if (!dark) failure(t, playing && stage === 0);
   if (stage === 0 || (dark && outageAge > 5)) {
     strike(t);
 
-    if (playing && t > breathAt) {
+    if (playing && t > breathAt && !crying && !returned) {
       play("breath", null, 0.62);
       breathAt = t + 14 + Math.random() * 24;
     }
@@ -513,7 +531,7 @@ function render(now) {
         )
       : 1;
   if (dark) {
-    signal.value *= chairScare(camera, outageAge, x, z, oldX, oldZ);
+    if (!returned) signal.value *= chairScare(camera, outageAge, x, z, oldX, oldZ);
     // The recording breaks up and goes black.
     if (stage === 4)
       signal.value *=
@@ -559,9 +577,24 @@ function render(now) {
     Math.hypot(x - oldX, z - oldZ),
     exploring,
   );
-  const { pass, inSight } = encounter(camera, t, stage, elapsed, passing);
-  whine?.(inSight);
-  animateCrawler(pass);
+  const threat = returned && stage === 3 ? hunter.update(camera, t, dt) : {};
+  const early = returned || crying ? {} : encounter(camera, t, stage, elapsed, passing);
+  dead = !!threat.dead;
+  chasing = !!threat.pass;
+  if (threat.escaped) escaped = true;
+  if (dead || threat.respawn) {
+    signal.value = 0;
+    vx = vz = 0;
+    if (threat.respawn) {
+      x = 2.86;
+      z = 1.68;
+      look = yaw = 0;
+      up = pitch = -0.15;
+    }
+  }
+  post.panic.value = threat.pressure || 0;
+  whine?.(!!early.inSight || chasing, post.panic.value);
+  animateCrawler(threat.pass || early.pass);
   const touch = touchInput.matches;
   camera.getWorldDirection(facing);
   let msg = "",
@@ -584,7 +617,16 @@ function render(now) {
             : "Turn around";
   } else if (stage === 3) {
     const next = route(camera, t, touch);
-    if (nightUsed || route.near || outageAge > 14) {
+    if (dead) msg = REMIX.texts.lost;
+    else if (chasing) msg = threat.warn ? REMIX.texts.lookAway : "";
+    else if (escaped) {
+      ready = near();
+      msg = ready ? (touch ? "USE" : "[ E ]") + "  " + REMIX.texts.disconnect
+        : REMIX.texts.returnPhone + "  /  " + toPhone(camera, facing, t);
+      kind = ready ? msg : "return";
+    } else if (returned) {
+      msg = t - route.readAt < REMIX.power.endAfterReading ? next : REMIX.texts.aisle;
+    } else if (nightUsed || route.near || outageAge > 14) {
       msg = next;
       ready = route.near;
       kind = ready ? next : "file" + route.step;

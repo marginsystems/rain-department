@@ -7,7 +7,7 @@ export function storage(x, z) {
   return z < -6.83 && Math.abs(x) < 6.77;
 }
 
-export function records(play, folder) {
+export function records(play, folder, onChange = () => {}) {
   const facing = new Vector3();
   const stops = [
     {
@@ -53,6 +53,7 @@ export function records(play, folder) {
         visit.readAt = t;
         play("breath", null, 0.6);
       }
+      onChange(index, t);
       return "";
     }
     visit.near = near;

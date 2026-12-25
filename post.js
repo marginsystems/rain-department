@@ -15,6 +15,7 @@ export function bodycam(renderer, time, signal) {
     generateMipmaps: true,
   });
   const night = { value: 0 };
+  const panic = { value: 0 };
   const wet = { value: 0 };
   const flat = new T.OrthographicCamera(-1, 1, 1, -1, 0, 1);
   const geometry = new T.PlaneGeometry(2, 2);
@@ -25,6 +26,7 @@ export function bodycam(renderer, time, signal) {
         uniforms: {
           time,
           signal,
+          panic,
           wet,
           night,
           frame: { value: target.texture },
@@ -33,14 +35,15 @@ export function bodycam(renderer, time, signal) {
         vertexShader:
           "varying vec2 v;void main(){v=uv;gl_Position=vec4(position.xy,0.,1.);}",
         fragmentShader:
-          "uniform sampler2D frame,bloom;uniform float time,signal,wet,night;varying vec2 v;\n" +
+          "uniform sampler2D frame,bloom;uniform float time,panic,signal,wet,night;varying vec2 v;\n" +
           fragmentShader,
       }),
     );
   }
   const extract = pass(`
  void main(){
- vec3 c=texture2D(frame,v).rgb;
+ vec3 c=clamp(texture2D(frame,v).rgb,0.,12.);
+ if(any(isnan(c))) c=vec3(0.);
  float l=dot(c,vec3(.21,.72,.07));
  gl_FragColor=vec4(c*smoothstep(.13,.85,l),1.);
  }`);
@@ -79,7 +82,9 @@ void main(){
  float lens=wet*smoothstep(.07,.65,r)*smoothstep(.63,.99,seed);
  float bead=lens*(1.-smoothstep(.065,.12,dist));
  uv+=bead*delta*.08;
- vec2 offset=q*r*.78/scale;
+ float tear=panic*panic;
+ uv.x+=tear*.012*(hash(vec2(floor(v.y*53.),floor(time*25.)))-.5);
+ vec2 offset=q*r*(.78+tear*10.)/scale;
  vec3 c=vec3(texture2D(frame,uv+offset).r,texture2D(frame,uv).g,texture2D(frame,uv-offset).b);
  c+=.031*lens*exp(-abs(dist-.092)*77.)*smoothstep(.01,.061,delta.y);
  c+=texture2D(veil,uv).rgb;
@@ -91,10 +96,10 @@ void main(){
  c=pow(1.-exp(-max(c,vec3(0.))*1.21),vec3(.49));
  c=mix(c,vec3(dot(c,vec3(.22,.69,.09))),.19);
  c=max(vec3(0.),c-.026)*1.09;
- c*=1.-.28*smoothstep(.24,2.,r);
+ c*=1.-(.28+.62*tear)*smoothstep(.24,2.,r);
  c+=night*.013*sin(gl_FragCoord.y*2.2);
  float grain=hash(gl_FragCoord.xy+floor(time*32.)*21.)-.5;
- gl_FragColor=vec4((c+grain*(.018+.048*night))*signal,1.);
+ gl_FragColor=vec4((c+grain*(.018+.048*night+.18*tear))*signal,1.);
 }`);
   grade.material.uniforms.veil = { value: diffuse.texture };
   return {
@@ -117,6 +122,7 @@ void main(){
       for (const o of hidden) o.visible = false;
       for (const o of culled) o.frustumCulled = true;
     },
+    panic,
     resize(w, h) {
       target.setSize(w, h);
       diffuse.setSize(Math.max(1, w >> 2), Math.max(1, h >> 2));

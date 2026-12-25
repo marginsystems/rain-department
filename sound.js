@@ -27,6 +27,8 @@ export function mix(ctx, camera) {
   }
   clips.set("static", burst);
   for (const id of [
+    "sob",
+    "shriek",
     "room",
     "line",
     "lift",
@@ -61,6 +63,7 @@ export function mix(ctx, camera) {
       pan = ctx.createStereoPanner();
     source.buffer = buffer;
     source.loop = id === "room";
+    const fullLevel = level;
     if (position) {
       const delta = new Vector3(position.x, position.y ?? 0.45, position.z).sub(
         camera.position,
@@ -75,6 +78,26 @@ export function mix(ctx, camera) {
     gain.gain.value = level;
     source.connect(pan).connect(gain).connect(master);
     source.start();
+    return {
+      stop() {
+        source.stop();
+      },
+      track(point) {
+        const offset = new Vector3().subVectors(point, camera.position);
+        gain.gain.setTargetAtTime(
+          fullLevel / Math.max(1, offset.length() * 0.28),
+          ctx.currentTime,
+          0.04,
+        );
+        pan.pan.setTargetAtTime(
+          offset
+            .normalize()
+            .dot(new Vector3(1, 0, 0).applyQuaternion(camera.quaternion)),
+          ctx.currentTime,
+          0.03,
+        );
+      },
+    };
   }
   return play;
 }
@@ -89,7 +112,12 @@ export function tension(ctx) {
     osc.start();
   }
   let on = false;
-  return (visible) => {
+  return (visible, pressure = 0) => {
+    if (pressure) {
+      on = true;
+      out.gain.setTargetAtTime(REMIX.sound.dread * (1 + pressure * 1.9), ctx.currentTime, 0.05);
+      return;
+    }
     if (on === visible) return;
     on = visible;
     out.gain.setTargetAtTime(

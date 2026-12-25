@@ -12,7 +12,10 @@ if (existsSync("private/motion.bin")) {
   packs[1][1].push("private/motion.bin");
   if (existsSync("private/seat.bin")) packs[1][1].push("private/seat.bin");
 }
+if (existsSync("private/witness.bin")) packs[1][1].push("private/witness.bin");
 for (const id of [
+  "sob",
+  "shriek",
   "room",
   "line",
   "lift",

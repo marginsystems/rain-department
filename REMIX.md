@@ -1,6 +1,6 @@
 # Remix Rain Department
 
-Rain Department is a short first-person horror game: a night shift in a flooded records office where it rains over one desk. The player answers the ringing phone at D7, sees something cross the aisle, loses the light, carries file 0614 from Archives to desk D8 with night vision, and then the recording ends; there is no way to lose. It is plain JavaScript with Three.js and Vite, all files are at the root, and nearly everything is built from simple shapes in code.
+Rain Department is a short first-person horror game: a night shift in a flooded records office where it rains over one desk. The player answers the ringing phone at D7, sees something cross the aisle, loses the light, carries file 0614 from Archives to desk D8 with night vision, then breaks sight with the crawler and cuts the line at D7. Capture returns the player to D8. It is plain JavaScript with Three.js and Vite, all files are at the root, and nearly everything is built from simple shapes in code.
 
 ## Start here
 
@@ -35,7 +35,7 @@ They are all in `remix.config.js`, with the unit and a sensible range next to ea
 | `power.firstFlicker`, `power.nextFlicker`, `power.flickerSeconds`, `power.endAfterReading` | Ceiling lamps that drop out before the call; time to read the last line | in the config |
 | `office.fogColor`, `office.fogDensity`, `office.lampColor`, `office.wallColor`, `office.sideWallColor`, `office.partitionColors`, `office.chairColors`, `office.deskColor`, `office.folderColor` | How dark the room is, and its colors | fog 0.03 to 0.3 |
 | `sound.rainLow`, `sound.rainHigh`, `sound.ring`, `sound.dread`, `sound.dreadTones` | Loudness of the rain, the bell and the tone while the crawler is in sight | in the config |
-| `texts.goPhone`, `texts.answer`, `texts.voice`, `texts.warning`, `texts.goFile`, `texts.takeFile`, `texts.goDesk`, `texts.openFile`, `texts.lastLine`, `texts.ending` | Every line at the bottom of the screen, and the ending | short |
+| `texts.goPhone`, `texts.answer`, `texts.voice`, `texts.warning`, `texts.goFile`, `texts.takeFile`, `texts.goDesk`, `texts.openFile`, `texts.lastLine`, `texts.lost`, `texts.aisle`, `texts.lookAway`, `texts.returnPhone`, `texts.disconnect`, `texts.ending` | Every line at the bottom of the screen, and the ending | short |
 
 ## Change what things are
 
@@ -195,9 +195,9 @@ export function meow(ctx) {
 ## Check your remix
 
 1. `npm test` and `npm run build` pass.
-2. `npx vite preview` prints an address. Open it (a browser of your own: start it with `--mute-audio`) and press Start shift. Look left at once: something slips away. Walk to the phone, press E, and after the call turn around to the right, not quite all the way: it crosses the aisle. Then the lights fail: press N, follow the line to Archives, take the file with E and carry it to D8. Half a minute after the power cut, walk up to the chair at D6 or D8 from behind to meet the one who sits there. Do that first, because opening the file at D8 ends the shift a few seconds later. The end is a page with "Signal lost". The browser console stays free of errors.
+2. `npx vite preview` prints an address. Open it (a browser of your own: start it with `--mute-audio`) and press Start shift. Look left at once: something slips away. Walk to the phone, press E, and after the call turn around to the right, not quite all the way: it crosses the aisle. Then the lights fail: press N, follow the line to Archives, take the file with E and carry it to D8. Half a minute after the power cut, walk up to the chair at D6 or D8 from behind to meet the one who sits there. Open the file at D8 and look down the aisle. Look away from the crawler, then cut the line at D7. The end is a page with "Signal lost". The browser console stays free of errors.
 3. Everything that moves is quick and dark on purpose. For pictures, set these for a while: `crawler.crossingSpeed` 1, `crawler.crossingSeconds` 9 and `crawler.lightStrength` 4 for a slow crossing, and `sitter.waitSeconds` 1. Then put them back and build again: `npx vite preview` shows the last build.
-4. For a script, use a small window: without a graphics card the game runs in slow motion, because one frame counts for 0.1 seconds at most. So count game time, not your own, and allow several minutes. Inside an `async` function in the page, this plays a whole shift:
+4. For a script, use a small window: without a graphics card the game runs in slow motion, because one frame counts for 0.1 seconds at most. So count game time, not your own, and allow several minutes. Inside an `async` function in the page, this plays through the file handoff:
 
 ```js
 const press = (code, type = "keydown") => dispatchEvent(new KeyboardEvent(type, { code }));
@@ -218,7 +218,7 @@ const go = async (text) => { // follows the hint at the bottom of the screen
 };
 press("Enter"); await go("ANSWER"); press("KeyE"); await until("Behind you"); // texts.answer, texts.warning
 await hold("ArrowRight", 1.5); // no longer: it is gone for good if you turn past it. Now it crosses, take pictures
-await until("NIGHT"); press("KeyN"); await go("TAKE"); press("KeyE"); await go("OPEN"); press("KeyE"); // the last line, then the ending
+await until("NIGHT"); press("KeyN"); await go("TAKE"); press("KeyE"); await go("OPEN"); press("KeyE"); // the last line, then the hunt
 ```
 
    It does not meet the figure in the chair. To look at any creature in daylight, save this as `preview.html` at the root, open `http://localhost:5173/preview.html` under `npm run dev`, and delete it afterwards:

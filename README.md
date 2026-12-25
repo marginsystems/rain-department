@@ -70,3 +70,15 @@ npm run build
 ```
 
 The build embeds the local motion in the game. Keep the FBX and generated private directory out of source control.
+
+## File 0614 encounters
+
+Taking the archive file triggers a single distressed witness. For the private build, put the ElevenLabs effects in `private/sob.mp3` and `private/shriek.mp3`. Use the Mixamo Fitness Grandma rig with skin. The converter ignores the original motion and bakes the sob and recoil in Blender.
+
+```sh
+mkdir -p private
+blender -b --factory-startup --python-exit-code 1 -P witness_pose.py -- /path/to/granny-skate.fbx
+npm run build
+```
+
+The figure and voice clips are optional private assets. Returning the file to D8 enables pursuit even in public builds. Turning away or breaking sight behind cover cancels a chase. Capture restores the player at D8 with the file already returned.
