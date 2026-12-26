@@ -12,6 +12,8 @@ return mix(mix(hash(i),hash(i+vec2(1,0)),f.x),mix(hash(i+vec2(0,1)),hash(i+1.),f
 }
 `;
 import assets from "./assets.js";
+import { footsteps } from "./water-contact.js";
+import { carpet } from "./carpet.js";
 import { rain } from "./rain.js";
 
 export function storm(scene, time, flash, floor, viewport, play) {
@@ -85,12 +87,21 @@ export function storm(scene, time, flash, floor, viewport, play) {
   sky.position.set(0, 2.96, -0.3);
   sky.renderOrder = 1;
   scene.add(sky);
-  const reflection = water(scene, time, flash, floor);
+  const steps = footsteps();
+  const beam = new T.Vector4();
+  const power = { value: 1 };
+  const reflection = water(scene, time, flash, floor, steps, beam, power);
   rain(scene, time, flash, viewport, field);
-  return { strike: lightning(scene, flash, origin, play), reflection };
+  return {
+    strike: lightning(scene, flash, origin, play),
+    reflection,
+    steps,
+    beam,
+    power,
+  };
 }
 
-function water(scene, time, flash, floor) {
+function water(scene, time, flash, floor, steps, beam, power) {
   const shader = Reflector.ReflectorShader;
   const mirror = new Reflector(new T.PlaneGeometry(16, 16), {
     textureWidth: 1,
@@ -107,7 +118,26 @@ function water(scene, time, flash, floor) {
         ),
       fragmentShader:
         `varying vec2 surface; uniform float time,flash; uniform sampler2D contactMap;
+ uniform sampler2D fibers,relief,finish;
+ uniform vec4 impacts[4],beam;
+ uniform float gridPower;
  ${noise}
+ // Sum signed radial derivatives. Two rings can cancel one another.
+ vec2 wake(vec2 p){
+   vec2 sum=vec2(0.);
+   for(int i=0;i<4;i++){
+     vec4 hit=impacts[i];
+     float age=time-hit.z;
+     if(age<0. || age>1.34 || hit.w==0.)continue;
+     vec2 delta=p-hit.xy;
+     float d=length(delta);
+     float u=d-.73*age;
+     if(abs(u)>.28)continue;
+     float amp=hit.w*smoothstep(0.,.06,age)*(1.-smoothstep(.22,1.34,age));
+     sum+=delta/max(d,.025)*amp*exp(-u*u*68.)*cos(58.*u);
+   }
+   return sum;
+ }
  vec2 wave(vec2 p,float speed){
  vec2 cell=floor(p);float h=hash(cell);
  vec2 d=fract(p)-.5+.13*vec2(sin(h*50.),cos(h*93.));
@@ -124,23 +154,48 @@ function water(scene, time, flash, floor) {
  vec3 occ=texture2D(contactMap,p/16.+.5).rgb;
  float pool=n(p*1.54)+.27*n(p*5.5)+.08*n(p*29.);
  float wet=smoothstep(.06,.55,pool+.54-.35*length((p+vec2(0,.64))*vec2(.88,1.08)));
- float sheen=exp(-abs(p.y+.46)*15.)*(1.-smoothstep(.87,1.13,abs(p.x)));
- float spray=pow(n(p*vec2(109.,72.)+time*11.),4.)*sheen;
- vec3 carpet=flash*occ.b*occ.b*vec3(.22,.38,.68)+vec3(.016,.022,.03)*(.19+occ.g*1.75)*(.45+n(p*180.));
+ // Turn adjacent 60 cm tiles a quarter turn, preserving the gradients
+ // across tile boundaries so distant seams don't flicker.
+ vec2 tile=p/.6, cell=floor(tile), st=fract(tile);
+ vec2 dx=dFdx(tile),dy=dFdy(tile);
+ float pitch=max(length(dx),length(dy))*.6;
+ float orientation=hash(cell);
+ mat2 axis=orientation<.5?mat2(1.):mat2(0.,1.,-1.,0.);
+ vec2 uvTile=axis*st+vec2(orientation,hash(cell+1.));
+ vec3 pile=textureGrad(fibers,uvTile,axis*dx,axis*dy).rgb;
+ vec2 tilt=textureGrad(relief,uvTile,axis*dx,axis*dy).rg*2.-1.;
+ vec2 traits=textureGrad(finish,uvTile,axis*dx,axis*dy).rg;
+ vec2 edge=min(st,1.-st)*.6;
+ float joint=1.-smoothstep(0.,.002+pitch,min(edge.x,edge.y));
+ float detail=.52+min(2.,dot(pile,vec3(.24,.68,.08))*13.8);
+ detail*=(.91+.18*orientation)*(.89+.23*traits.r)*(1.-.27*joint*.003/(.003+pitch));
+ vec3 toFloor=vec3(p.x,0.,-p.y)-cameraPosition;
+ vec3 V=-normalize(toFloor);
+ vec3 pileN=normalize(vec3((tilt*axis)*vec2(.44,-.44),1.).xzy);
+ float torch=beam.w*smoothstep(.816,1.,dot(-V,beam.xyz))/max(dot(toFloor,toFloor),.42);
+ float returnLight=torch*max(0.,dot(pileN,V))*(1.34-traits.g);
+ float ambient=.097+.09*gridPower+occ.g*1.75*gridPower;
+ vec3 carpet=detail*(flash*occ.b*occ.b*vec3(.22,.38,.68)+vec3(.016,.022,.03)*ambient
+   +vec3(.034,.041,.045)*returnLight);
  vec4 base;
  if(wet==0.){
-   base.rgb=vec3(.22,.31,.41)*spray+carpet*occ.x;
+   base.rgb=carpet*occ.x;
  }else{
  vec2 uv=vUv.xy/vUv.w;
  float lip=exp(-abs(p.y+.43)*25.)*(1.-smoothstep(1.,1.19,abs(p.x)));
  vec2 rip=wave(p*3.5,1.51)+wave(p*6.2+.3,1.77)+wave(p*8.1-.1,1.92);
  vec2 micro=vec2(n(p*26.+time*.54),n(p*38.-time*.74))-.5;
- vec2 slope=(rip*.026+.009*micro+.006*(n(p*7.-time*.29)-.5)+lip*micro*.046)*wet;
- vec3 V=normalize(cameraPosition-vec3(p.x,0.,-p.y));
+ // Discrete drip impacts decay into quiet water beyond the desk.
+ float nearDesk=1.-smoothstep(.8,1.88,length(p+vec2(0.,.4)));
+ vec2 slope=(rip*.025*nearDesk*(1.-smoothstep(.003,.011,pitch))
+   +micro*(.004+lip*.033)+wake(p)*.047*(1.-smoothstep(.013,.045,pitch)))*wet;
+ vec2 margin=min(uv,1.-uv);
+ float limit=smoothstep(0.,.055,min(margin.x,margin.y));
+
  float f=pow(max(1.-abs(V.y),0.),4.);
- base=textureLod(tDiffuse,uv+slope*vec2(.25,.54),0.);
+ base=textureLod(tDiffuse,uv+limit*slope*vec2(.25,.54),0.);
  float glint=pow(max(0.,dot(normalize(vec3(slope.x*4.,1.,slope.y*4.)),normalize(V+normalize(vec3(-.23-p.x,2.8,.75+p.y))))),110.);
- base.rgb=vec3(.22,.31,.41)*spray+(carpet*(1.-.74*wet)+wet*(base.rgb*(.31+f*.62)+vec3(.65,.82,1.)*glint*(.17+flash)*(.22+5.*lip)))*occ.x;
+ base.rgb=(carpet*(1.-.74*wet)+wet*(base.rgb*(.31+f*.62)+vec3(.65,.82,1.)*glint*(.028+.142*gridPower+flash)*(.22+2.3*lip)))*occ.x;
  }
  `,
           )
@@ -148,6 +203,10 @@ function water(scene, time, flash, floor) {
     },
   });
   Object.assign(mirror.material.uniforms, {
+    ...carpet,
+    impacts: { value: steps.impacts },
+    gridPower: power,
+    beam: { value: beam },
     time,
     flash,
     contactMap: { value: floor },

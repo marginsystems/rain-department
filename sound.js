@@ -1,7 +1,7 @@
 import { REMIX } from "./remix.config.js";
 import assets from "./assets.js";
 import { Vector3 } from "three";
-export function mix(ctx, camera) {
+export function mix(ctx, camera, ambience = ctx.createGain()) {
   // Build the short RF burst before approach so it never waits for an MP3.
   const clips = new Map();
   const burst = ctx.createBuffer(
@@ -26,6 +26,33 @@ export function mix(ctx, camera) {
     previous = noise;
   }
   clips.set("static", burst);
+  // Filtered impacts. The trailing scuff is longer than the heel strike.
+  for (const id of ["foot", "latch"]) {
+    const step = id === "foot";
+    const buffer = ctx.createBuffer(
+      1,
+      Math.floor(ctx.sampleRate * 0.42),
+      ctx.sampleRate,
+    );
+    const channel = buffer.getChannelData(0);
+    let low = 0;
+    for (let i = 0; i < channel.length; i++) {
+      const t = i / ctx.sampleRate,
+        hiss = Math.random() * 2 - 1;
+      low += (hiss - low) * (step ? 0.055 : 0.32);
+      const hit = Math.exp(-t * (step ? 26 : 74));
+      const tail = Math.max(0, t - (step ? 0.092 : 0.046));
+      const scuff =
+        Math.min(1, tail * 240) * Math.exp(-tail * (step ? 19 : 64));
+      channel[i] =
+        0.48 *
+          hit *
+          Math.sin(6.283 * t * (step ? 92 + 52 * Math.exp(-t * 40) : 477)) +
+        low * (hit + 0.56 * scuff) +
+        hiss * scuff * (step ? 0.059 : 0.24);
+    }
+    clips.set(id, buffer);
+  }
   for (const id of [
     "sob",
     "shriek",
@@ -44,13 +71,28 @@ export function mix(ctx, camera) {
         .decodeAudioData(data.buffer.slice(0))
         .then((buffer) => {
           clips.set(id, buffer);
+          if (id === "line") {
+            const back = ctx.createBuffer(
+              buffer.numberOfChannels,
+              buffer.length,
+              buffer.sampleRate,
+            );
+            for (let c = 0; c < buffer.numberOfChannels; c++) {
+              const out = back.getChannelData(c);
+              out.set(buffer.getChannelData(c));
+              out.reverse();
+            }
+            clips.set("line-back", back);
+          }
           if (id === "room") play(id, null, 2);
         })
         .catch(() => console.warn("Unable to decode", id));
   }
   const master = ctx.createDynamicsCompressor();
   master.connect(ctx.destination);
-  function play(id, position, level = 1) {
+  ambience.connect(master);
+  function play(id, position, level = 1, options = {}) {
+    if (options.reverse) id += "-back";
     const buffer = clips.get(id);
     if (
       !buffer ||
@@ -62,6 +104,7 @@ export function mix(ctx, camera) {
       gain = ctx.createGain(),
       pan = ctx.createStereoPanner();
     source.buffer = buffer;
+    source.playbackRate.value = options.rate ?? 1;
     source.loop = id === "room";
     const fullLevel = level;
     if (position) {
@@ -75,9 +118,17 @@ export function mix(ctx, camera) {
     } else if (id === "line") pan.pan.value = -0.63;
     else if (id === "breath")
       pan.pan.value = Math.random() < 0.5 ? -0.86 : 0.86;
+    if (options.pan !== undefined) pan.pan.value = options.pan;
     gain.gain.value = level;
-    source.connect(pan).connect(gain).connect(master);
-    source.start();
+    source
+      .connect(pan)
+      .connect(gain)
+      .connect(id === "room" ? ambience : master);
+    if (options.offset) {
+      gain.gain.value = 0;
+      gain.gain.linearRampToValueAtTime(level, ctx.currentTime + 0.06);
+    }
+    source.start(0, options.offset ?? 0);
     return {
       stop() {
         source.stop();
@@ -115,7 +166,11 @@ export function tension(ctx) {
   return (visible, pressure = 0) => {
     if (pressure) {
       on = true;
-      out.gain.setTargetAtTime(REMIX.sound.dread * (1 + pressure * 1.9), ctx.currentTime, 0.05);
+      out.gain.setTargetAtTime(
+        REMIX.sound.dread * (1 + pressure * 1.9),
+        ctx.currentTime,
+        0.05,
+      );
       return;
     }
     if (on === visible) return;

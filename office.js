@@ -1,3 +1,4 @@
+import { dialPad, crtGlass } from "./desk-finish.js";
 import { REMIX } from "./remix.config.js";
 import { archives } from "./records.js";
 import { partitionFinishes, partitions } from "./partitions.js";
@@ -319,6 +320,8 @@ export function office(scene, mapsBaked, time, flash) {
     };
     return m;
   }
+  const keys = dialPad(canvas);
+  const glass = crtGlass(mat(0x10151d, 2), time, flash);
   const finishes = partitionFinishes(canvas, maps[1]);
   function station(x, z, id) {
     const number = Number(id.slice(1));
@@ -460,7 +463,7 @@ export function office(scene, mapsBaked, time, flash) {
     tube(-0.1, 0.79, -0.109, 0.164, 0.065, 0.164, ivory);
     soft(-0.1, 1.018, -0.186, 0.405, 0.35, 0.38, ivory, 0.032);
     soft(-0.1, 1.035, 0.003, 0.377, 0.275, 0.022, black, 0.01);
-    soft(-0.1, 1.035, 0.014, 0.353, 0.251, 0.017, mat(0x10151d, 2), 0.008);
+    soft(-0.1, 1.035, 0.014, 0.353, 0.251, 0.017, number === 7 ? glass : mat(0x10151d, 2), 0.008);
     for (let j = 0; j < 5; j++)
       box(0.013 + j * 0.013, 0.884, 0.008, 0.009, 0.012, 0.009, steel);
     box(0.072, 0.885, 0.011, 0.009, 0.005, 0.006, lit(0xfe7127));
@@ -530,7 +533,7 @@ export function office(scene, mapsBaked, time, flash) {
           0.028,
           0.013,
           0.026,
-          black,
+          keys,
         );
     moving = !!mapsBaked && !x && !z;
     if (moving) handset.position.set(-0.674, 0.91, 0.135);

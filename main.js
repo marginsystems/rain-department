@@ -1,4 +1,5 @@
 import { REMIX } from "./remix.config.js";
+import { tape, follower } from "./dead-air.js";
 import { hunt } from "./hunt.js";
 import { witness } from "./witness.js";
 import { records } from "./records.js";
@@ -48,7 +49,7 @@ const answer = pickup(scene, handset, play);
 let encounter = encounters(play),
   failure = failures(fixtures, play);
 const viewport = { value: new T.Vector2() };
-const { strike, reflection } = storm(
+const { strike, reflection, steps, beam, power } = storm(
   scene,
   time,
   flash,
@@ -81,6 +82,10 @@ scene.add(phone);
 const chairScare = seated(scene, play, mannequin);
 const filed = { position: folder.position.clone(), turn: folder.rotation.y };
 const woman = witness(scene, play);
+const recording = tape(scene,time,play);
+const subject = new T.Vector3();
+let tail = follower(play), dropYaw, dropPitch, landing, hissPlayed=false, room;
+let hushUntil=0, roomLevel=1;
 let hunter = hunt(play), dead = false, escaped = false, chasing = false;
 function fileChanged(step, t) {
   if (step === 1) woman.start(t, camera);
@@ -104,11 +109,12 @@ onresize = () => {
     touchInput.matches ? Math.min(devicePixelRatio, 1.5) : devicePixelRatio,
   );
   renderer.setSize(innerWidth, innerHeight);
-  viewport.value.set(canvas.width, canvas.height);
-  reflection.samples = Math.min(4, renderer.capabilities.maxSamples);
-  const mirror = touchInput.matches ? 0.6 : 1;
-  reflection.setSize(canvas.width * mirror, canvas.height * mirror);
-  post.resize(canvas.width, canvas.height);
+  reflection.samples = post.samples;
+  // If HDR MSAA is unavailable use a 2x2 resolve on both views.
+  const scale = !post.samples && 2 * Math.max(canvas.width,canvas.height) <= renderer.capabilities.maxTextureSize ? 2 : 1;
+  reflection.setSize(canvas.width * scale, canvas.height * scale);
+  post.resize(canvas.width * scale, canvas.height * scale);
+  viewport.value.set(reflection.width, reflection.height);
   camera.aspect = innerWidth / innerHeight;
   camera.fov = Math.max(75, Math.min(90, 120 / camera.aspect));
   camera.updateProjectionMatrix();
@@ -162,7 +168,8 @@ function listen() {
   if (!window.AudioContext) return; // plays silent
   ctx = new AudioContext();
   ctx.suspend();
-  emit = mix(ctx, camera);
+  room=ctx.createGain();
+  emit = mix(ctx, camera, room);
   whine = tension(ctx);
   const buf = ctx.createBuffer(1, ctx.sampleRate * 4, ctx.sampleRate);
   const samples = buf.getChannelData(0);
@@ -178,7 +185,7 @@ function listen() {
     src.loop = true;
     filter.frequency.value = freq;
     gain.gain.value = level;
-    src.connect(filter).connect(gain).connect(ctx.destination);
+    src.connect(filter).connect(gain).connect(room);
     src.start();
   }
   ring = ctx.createGain();
@@ -247,6 +254,10 @@ function begin() {
     encounter = encounters(play);
     glimpse = sightings(open);
     woman.reset();
+    recording.reset();
+    steps.reset();
+    hushUntil=0;
+    tail=follower(play);
     hunter = hunt(play);
     dead = escaped = chasing = false;
     route = records(play, folder, fileChanged);
@@ -581,20 +592,57 @@ function render(now) {
   const early = returned || crying ? {} : encounter(camera, t, stage, elapsed, passing);
   dead = !!threat.dead;
   chasing = !!threat.pass;
-  if (threat.escaped) escaped = true;
+  if (threat.escaped) {
+    escaped = true;
+    hushUntil=t+1.4;
+  }
+  if(room) {
+    const level = dead ? .012 : t<hushUntil ? .04 : crying ? .27 : chasing ? .4 : 1;
+    if(roomLevel!==level){
+      roomLevel=level;
+      room.gain.setTargetAtTime(level,ctx.currentTime,level===1?.46:.035);
+    }
+  }
+  tail(t, Math.hypot(x-oldX,z-oldZ), exploring && dark && outageAge>4 && !crying);
+  if(woman.subject) recording.frame(camera,woman.subject,1.58);
+  else if(threat.pass) recording.frame(camera,subject.set(threat.pass.x,.45,threat.pass.z),1.46);
   if (dead || threat.respawn) {
-    signal.value = 0;
     vx = vz = 0;
-    if (threat.respawn) {
+    if(dead){
+      const age=threat.fall;
+      if(age===0){
+        dropYaw=yaw;
+        dropPitch=pitch;
+        hissPlayed=false;
+        const contact = Math.atan2(x-threat.attacker.x,z-threat.attacker.z);
+        landing=Math.atan2(Math.sin(contact-yaw),Math.cos(contact-yaw));
+        play("latch",null,.66,{rate:.64});
+      }
+      // The camera lands on its side. Keep the attacker in world space.
+      const down=T.MathUtils.smootherstep(age,0,.39);
+      const recoil=Math.max(0,age-.39);
+      const bounce=Math.sin(recoil*32)*Math.exp(-recoil*12);
+      camera.position.y=T.MathUtils.lerp(REMIX.player.eyeHeight,.103,down)+.063*bounce;
+      camera.rotation.set(T.MathUtils.lerp(dropPitch,.43,down)-.17*Math.sin(down*Math.PI),dropYaw+landing*down,1.37*down-.18*bounce,"YXZ");
+      torch.position.copy(camera.position);
+      torch.target.position.set(0,-.08,-1).applyQuaternion(camera.quaternion).add(camera.position);
+      signal.value*=1-T.MathUtils.smoothstep(age,.72,.85);
+      if(age>.85 && !hissPlayed) {
+        hissPlayed=true;
+        play("static",null,.44,{rate:.55});
+      }
+    } else {
+      signal.value=0;
+      hushUntil=t+.21;
       x = 2.86;
       z = 1.68;
       look = yaw = 0;
       up = pitch = -0.15;
     }
   }
-  post.panic.value = threat.pressure || 0;
+  post.panic.value = dead ? Math.max(.14,1-threat.fall*2.5) : threat.pressure || 0;
   whine?.(!!early.inSight || chasing, post.panic.value);
-  animateCrawler(threat.pass || early.pass);
+  animateCrawler(threat.attacker || threat.pass || early.pass);
   const touch = touchInput.matches;
   camera.getWorldDirection(facing);
   let msg = "",
@@ -617,7 +665,7 @@ function render(now) {
             : "Turn around";
   } else if (stage === 3) {
     const next = route(camera, t, touch);
-    if (dead) msg = REMIX.texts.lost;
+    if (dead) msg = threat.fall>.85 ? REMIX.texts.lost : "";
     else if (chasing) msg = threat.warn ? REMIX.texts.lookAway : "";
     else if (escaped) {
       ready = near();
@@ -670,7 +718,13 @@ function render(now) {
     writeSound(meter, soundOn);
     soundLabel.ariaPressed = soundOn;
   }
-  post.draw(scene, camera, dt);
+  if (playing && !locked && !dead && !threat.respawn)
+    steps.update(t, x, z, yaw, step, walk);
+  power.value = dark ? 0 : 1;
+  const aim = torch.target.position, eye = torch.position;
+  beam.set(aim.x-eye.x, aim.y-eye.y, aim.z-eye.z, torch.intensity);
+  const capture = recording.update(camera,t,escaped && stage===3 && !dead && !chasing);
+  post.draw(scene, camera, dt, capture);
   if (!firstFrame) {
     firstFrame = true;
     const startup = $("#startup");

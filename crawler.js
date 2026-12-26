@@ -1,3 +1,4 @@
+import { crawlerContact } from "./actor-contact.js";
 import { REMIX } from "./remix.config.js";
 import { mannequin } from "./motion.js";
 import * as T from "three";
@@ -7,7 +8,8 @@ const Y = v(0, 1, 0);
 export function createCrawler(scene) {
   const body = new T.Group();
   scene.add(body);
-  const pose = mannequin(body) ?? procedural(body);
+  const contacts = Array.from({ length: 6 }, () => v());
+  const pose = mannequin(body, false, contacts) ?? procedural(body, contacts);
   const surfaces = new Set();
   body.traverse((o) => {
     if (o.isMesh) {
@@ -18,20 +20,7 @@ export function createCrawler(scene) {
   const rim = new T.PointLight(REMIX.crawler.lightColor, 0, 2.75);
   rim.position.set(-0.34, 1.29, 4.74);
   scene.add(rim);
-  const shadow = new T.Mesh(
-    new T.PlaneGeometry(1.93, 0.93),
-    new T.ShaderMaterial({
-      transparent: true,
-      depthWrite: false,
-      vertexShader:
-        "varying vec2 p;void main(){p=uv-.5;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}",
-      fragmentShader:
-        "varying vec2 p;void main(){gl_FragColor=vec4(0.,0.,0.,.83*(1.-smoothstep(.04,.24,dot(p,p))));}",
-    }),
-  );
-  shadow.rotation.x = -Math.PI / 2;
-  body.add(shadow);
-  shadow.position.y = 0.009;
+  const shade = crawlerContact(body, contacts);
   body.visible = false;
   // The first pose gives the body its normals. Without them the loading step
   // prepares a flat shader, and the real one is built in the middle of the scare.
@@ -47,13 +36,14 @@ export function createCrawler(scene) {
       rim.position.set(passing.x, 1.34, passing.z);
       rim.intensity = REMIX.crawler.lightStrength * passing.strength;
       pose(passing.distance, passing.glance ?? 0.28 * passing.strength);
+      shade(passing.strength);
       return;
     }
     body.visible = false;
     rim.intensity = 0;
   };
 }
-function procedural(body) {
+function procedural(body, contacts) {
   const enamel = new T.MeshStandardMaterial({
     color: REMIX.crawler.bodyColor,
     roughness: 0.36,
@@ -211,6 +201,10 @@ function procedural(body) {
       foot.position.copy(ankle);
       foot.position.x -= 0.067;
       foot.position.y -= 0.041;
+      const base = s > 0 ? 3 : 0;
+      contacts[base].copy(foot.position).y -= 0.035;
+      contacts[base + 1].copy(k).y -= 0.058;
+      contacts[base + 2].copy(hand).y -= 0.021;
       align(thigh, hip, k, 1);
       align(shin, k, ankle, 1);
     };

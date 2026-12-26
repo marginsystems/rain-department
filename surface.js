@@ -1,7 +1,9 @@
 import * as T from "three";
 
 // Tileable microrelief. All derivatives use periodic neighbours, including seams.
+const finishes = new Map();
 export function grain(twill = false) {
+  if (finishes.has(twill)) return finishes.get(twill);
   const side = 1024,
     size = side * side;
   const height = new Uint8Array(size);
@@ -50,5 +52,27 @@ export function grain(twill = false) {
   }
   const color = map(albedo);
   color.colorSpace = T.SRGBColorSpace;
-  return { map: color, normalMap: map(normals), roughnessMap: map(finish) };
+  const result = {
+    map: color,
+    normalMap: map(normals),
+    roughnessMap: map(finish),
+  };
+  finishes.set(twill, result);
+  return result;
+}
+
+// Pose clips keep their vertex order but have no UV channel. Bind a fine,
+// non-directional grain once in rest space so it moves with the surface.
+// This is for microrelief only, not placement of facial features or seams.
+export function bindGrain(geometry, rest, scale = 1) {
+  const count = geometry.attributes.position.count;
+  const uv = new T.BufferAttribute(new Float32Array(count * 2), 2);
+  for (let i = 0; i < count; i++) {
+    const x = rest[3 * i],
+      y = rest[3 * i + 1],
+      z = rest[3 * i + 2];
+    uv.setXY(i, (x + 0.53 * z) * scale, (y - 0.32 * z) * scale);
+  }
+  geometry.setAttribute("uv", uv);
+  return grain();
 }

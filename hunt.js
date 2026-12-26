@@ -16,7 +16,8 @@ export function hunt(play, random = Math.random) {
     pass,
     caughtUntil = 0,
     age = 0,
-    sound;
+    sound,
+    lastPose;
   function watched(camera, x, z) {
     target.set(x, 0.57, z).project(camera);
     return (
@@ -37,7 +38,11 @@ export function hunt(play, random = Math.random) {
     },
     update(camera, t, dt) {
       if (caughtUntil) {
-        if (t < caughtUntil) return { dead: true };
+        if (t < caughtUntil) {
+          const fall = 2.4 - (caughtUntil - t);
+          return { dead: true, fall, attacker: fall < 0.86 ? lastPose : null };
+        }
+        lastPose = undefined;
         caughtUntil = 0;
         return { respawn: true };
       }
@@ -78,12 +83,15 @@ export function hunt(play, random = Math.random) {
       age += dt;
       const step = dt * Math.min(4.4, 0.52 + 0.58 * age * age);
       if (d - step <= 1.24) {
+        lastPose = { ...pass, angle: Math.atan2(z, -x), glance: 0 };
         clear(t);
         caughtUntil = t + 2.4;
         play("impact", null, 0.9);
-        return { dead: true };
+        return { dead: true, fall: 0, attacker: lastPose };
       }
       pass.angle = Math.atan2(z, -x);
+      // The initial sideways glance snaps forward as the crawl accelerates.
+      pass.glance = 1 - Math.min(1, Math.max(0, (age - 0.5) * 7));
       pass.x -= (x / d) * step;
       pass.z -= (z / d) * step;
       pass.distance += step;

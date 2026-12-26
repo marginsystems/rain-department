@@ -58,3 +58,15 @@ test("the D8 partition blocks spawns until the player looks into the aisle", () 
   camera.rotation.y = Math.PI / 2;
   assert.ok(tick(22.3).pass);
 });
+
+test("catch holds the last physical pose only until the feed cuts", () => {
+  const { tick } = run();
+  let t = 22;
+  while (t < 28 && !tick(t).dead) t += 0.05;
+  const fallen = tick(t + 0.42);
+  assert.ok(fallen.attacker);
+  assert.equal(fallen.attacker.glance, 0);
+  assert.ok(!fallen.pass);
+  assert.equal(tick(t + 0.9).attacker, null);
+  assert.ok(tick(t + 2.5).respawn);
+});

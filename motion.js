@@ -1,7 +1,9 @@
+import { bindGrain } from "./surface.js";
+import { trackContacts } from "./actor-contact.js";
 import * as T from "three";
 // Only include locally baked motion in the finished game. Public clones use IK.
 import assets from "./assets.js";
-export function mannequin(body, sitting = false) {
+export function mannequin(body, sitting = false, contacts) {
   const clip = assets["private/motion.bin"];
   if (!clip) return null;
   const { buffer } = clip;
@@ -26,8 +28,11 @@ export function mannequin(body, sitting = false) {
   g.setAttribute("color", colors);
   g.setAttribute("position", position);
   const skin = new T.MeshStandardMaterial({
+    ...bindGrain(g, poses, 0.0001),
+    color: new T.Color(1.55, 1.55, 1.55),
+    normalScale: new T.Vector2(0.34, 0.34),
     vertexColors: true,
-    roughness: 0.39,
+    roughness: 0.57,
     metalness: 0.09,
   });
   const mesh = new T.Mesh(g, skin);
@@ -56,6 +61,7 @@ export function mannequin(body, sitting = false) {
       g.computeVertexNormals();
     };
   }
+  const track = contacts && trackContacts(poses, count, frames, contacts);
   return (distance, glance) => {
     const f = (distance / (0.878 * 1.22)) * frames;
     const a = Math.floor(f) % frames,
@@ -79,6 +85,7 @@ export function mannequin(body, sitting = false) {
         position.array[j + 2] += w * ((cos - 1) * z - sin * x);
       }
     }
+    track?.(position.array);
     position.needsUpdate = true;
     g.computeVertexNormals();
   };
