@@ -1,3 +1,5 @@
+import { extensionCard, endingSignal, endDuration } from "./extension.js";
+import { levelMeter } from "./callback-audio.js";
 import { REMIX } from "./remix.config.js";
 import { tape, follower } from "./dead-air.js";
 import { hunt } from "./hunt.js";
@@ -82,7 +84,7 @@ scene.add(phone);
 const chairScare = seated(scene, play, mannequin);
 const filed = { position: folder.position.clone(), turn: folder.rotation.y };
 const woman = witness(scene, play);
-const recording = tape(scene,time,play);
+const recording = tape(scene,time,play,extensionCard(document.createElement("canvas")));
 const subject = new T.Vector3();
 let tail = follower(play), dropYaw, dropPitch, landing, hissPlayed=false, room;
 let hushUntil=0, roomLevel=1;
@@ -135,7 +137,7 @@ let yaw = -0.251,
   stage = 0,
   since = 0,
   ctx,
-  ring,
+  ring, meterBus,
   drag,
   stick,
   playing = false,
@@ -169,8 +171,10 @@ function listen() {
   ctx = new AudioContext();
   ctx.suspend();
   room=ctx.createGain();
-  emit = mix(ctx, camera, room);
-  whine = tension(ctx);
+  meterBus=levelMeter(ctx);
+  meterBus.node.connect(ctx.destination);
+  emit = mix(ctx, camera, room,meterBus.node);
+  whine = tension(ctx,meterBus.node);
   const buf = ctx.createBuffer(1, ctx.sampleRate * 4, ctx.sampleRate);
   const samples = buf.getChannelData(0);
   for (let i = 0; i < samples.length; i++) samples[i] = Math.random() * 2 - 1;
@@ -190,7 +194,7 @@ function listen() {
   }
   ring = ctx.createGain();
   ring.gain.value = 0;
-  ring.connect(ctx.destination);
+  ring.connect(meterBus.node);
   for (const freq of REMIX.phone.ringTones) {
     const osc = ctx.createOscillator();
     osc.frequency.value = freq;
@@ -212,6 +216,7 @@ function use() {
     if (route.readAt === undefined) route(camera, time.value, touchInput.matches, true);
     else if (escaped && !dead && !chasing && near()) {
       stage = 4;
+      vx=vz=0;
       outage = time.value - since;
       since = endedAt = time.value;
       play("static", null, 0.7);
@@ -490,6 +495,8 @@ function render(now) {
       T.MathUtils.clamp(look - yaw, -0.04, 0.04),
     "YXZ",
   );
+  // During the cut to black the wearer follows the sound back to the CRT.
+  if(stage===4 && t-endedAt>.27) camera.lookAt(-.1,1.035,.023);
   torch.position.copy(camera.position);
   torch.target.position
     .set(0, -0.14, -1)
@@ -509,13 +516,13 @@ function render(now) {
   }
   const returned = route.readAt !== undefined;
   const crying = woman.update(t, camera);
-  if (stage === 4 && playing && t - endedAt > 1.3) finish(t);
+  if (stage === 4 && playing && t - endedAt > endDuration) finish(t);
   const dark = stage >= 3;
   const exploring = playing && !crying && !returned && (stage === 0 || stage === 3);
   const outageAge = t - since + (stage === 4 ? outage : 0);
   // Stop pending temporary outages from restoring power after the trip.
   if (!dark) failure(t, playing && stage === 0);
-  if (stage === 0 || (dark && outageAge > 5)) {
+  if (stage === 0 || (stage===3 && outageAge > 5 && !crying)) {
     strike(t);
 
     if (playing && t > breathAt && !crying && !returned) {
@@ -542,12 +549,8 @@ function render(now) {
         )
       : 1;
   if (dark) {
-    if (!returned) signal.value *= chairScare(camera, outageAge, x, z, oldX, oldZ);
-    // The recording breaks up and goes black.
-    if (stage === 4)
-      signal.value *=
-        Math.max(0, 1 - (t - endedAt) / 0.9) *
-        (0.55 + 0.45 * Math.sin((t - endedAt) * 34));
+    if (!returned && !crying) signal.value *= chairScare(camera, outageAge, x, z, oldX, oldZ);
+    if (stage === 4) signal.value *= endingSignal(t-endedAt);
     if (
       spunAt === undefined &&
       outageAge > 5 &&
@@ -597,14 +600,14 @@ function render(now) {
     hushUntil=t+1.4;
   }
   if(room) {
-    const level = dead ? .012 : t<hushUntil ? .04 : crying ? .27 : chasing ? .4 : 1;
+    const level = stage===4 && playing ? .018 : dead ? .012 : t<hushUntil ? .04 : crying ? .27 : chasing ? .4 : 1;
     if(roomLevel!==level){
       roomLevel=level;
       room.gain.setTargetAtTime(level,ctx.currentTime,level===1?.46:.035);
     }
   }
   tail(t, Math.hypot(x-oldX,z-oldZ), exploring && dark && outageAge>4 && !crying);
-  if(woman.subject) recording.frame(camera,woman.subject,1.58);
+  if(woman.subject) recording.frame(camera,subject.copy(woman.subject).setY(1.04),1.84,true);
   else if(threat.pass) recording.frame(camera,subject.set(threat.pass.x,.45,threat.pass.z),1.46);
   if (dead || threat.respawn) {
     vx = vz = 0;
@@ -707,7 +710,7 @@ function render(now) {
       .slice(0, 19)
       .replace("T", " ");
   }
-  const level = 4 + Math.floor(3 * Math.abs(Math.sin(Math.floor(t * 7) * 12.9)));
+  const level = soundOn && ctx?.state==="running" ? meterBus.read(t) : 0;
   const meter = !soundOn
     ? "SOUND OFF" + (touch ? "" : "  [M]")
     : ctx?.state === "running"
@@ -723,7 +726,9 @@ function render(now) {
   power.value = dark ? 0 : 1;
   const aim = torch.target.position, eye = torch.position;
   beam.set(aim.x-eye.x, aim.y-eye.y, aim.z-eye.z, torch.intensity);
-  const capture = recording.update(camera,t,escaped && stage===3 && !dead && !chasing);
+  const capture = recording.update(camera,t,escaped && stage===3 && !dead && !chasing,
+    returned && stage===3 && !dead && !escaped ? t-route.readAt : undefined,
+    stage===4 ? t-endedAt : undefined);
   post.draw(scene, camera, dt, capture);
   if (!firstFrame) {
     firstFrame = true;

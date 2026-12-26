@@ -1,3 +1,5 @@
+import { clearView } from "./blind-spot.js";
+import { extension } from "./extension.js";
 import * as T from "three";
 
 // A second walker falls in behind the player, then takes two steps too many.
@@ -43,7 +45,7 @@ export function follower(play, random = Math.random) {
 
 // The archive image is sampled from an already resolved scene texture.
 // Only the small, cropped still survives. No second camera or readback.
-export function tape(scene, time, play) {
+export function tape(scene, time, play, card) {
   const still = new T.WebGLRenderTarget(512, 360, {
     depthBuffer: false,
     generateMipmaps: true,
@@ -53,11 +55,17 @@ export function tape(scene, time, play) {
     size = new T.Vector2();
   const point = new T.Vector3();
   const shader = new T.ShaderMaterial({
-    uniforms: { still: { value: still.texture }, time, closeUp: { value: 0 } },
+    uniforms: {
+      still: { value: still.texture },
+      time,
+      closeUp: { value: 0 },
+      focus: { value: new T.Vector2() },
+    },
     vertexShader: `varying vec2 v;void main(){v=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
     fragmentShader: `
       uniform sampler2D still;
       uniform float time, closeUp;
+      uniform vec2 focus;
       varying vec2 v;
       void main(){
         float bar=fract(v.y-time*.29);
@@ -65,7 +73,7 @@ export function tape(scene, time, play) {
         p*=1.+.15*dot(p,p);
         p.x+=.009*exp(-abs(bar-.48)*40.)*sin(time*56.);
         float scan=.89+.11*cos(524.*v.y);
-        float y=texture2D(still,.5+p*mix(1.,.49,closeUp)).r;
+        float y=texture2D(still,.5+focus*closeUp+p*mix(1.,.52,closeUp)).r;
         float rim=1.-smoothstep(.43,.51,max(abs(p.x),abs(p.y)));
         float noise=fract(sin(dot(floor(v*vec2(257.,180.)),vec2(7.2,4.1))+floor(time*24.))*95.);
         vec3 c=vec3(.49,.86,.83)*(.00008+.00028*noise+y*y*.076)*scan*rim;
@@ -83,6 +91,7 @@ export function tape(scene, time, play) {
   spill.position.set(-0.1, 1.08, 0.27);
   screens.visible = false;
   scene.add(screens, spill);
+  const terminal = extension(scene, play, card);
   let saved = false,
     closeAt,
     line,
@@ -92,21 +101,23 @@ export function tape(scene, time, play) {
     center,
     size,
     reset() {
+      terminal.reset();
       saved = wanted = screens.visible = false;
       spill.intensity = 0;
       closeAt = undefined;
       line?.stop?.();
       line = undefined;
     },
-    frame(camera, subject, height) {
+    frame(camera, subject, height, checkSight = false) {
       if (saved || !subject) return;
       camera.updateMatrixWorld();
+      if (checkSight && !clearView(camera.position, subject)) return;
       point.copy(subject).project(camera);
       if (
         point.z <= 0 ||
         point.z >= 1 ||
-        Math.abs(point.x) > 0.97 ||
-        Math.abs(point.y) > 0.97
+        Math.abs(point.x) > 0.76 ||
+        Math.abs(point.y) > 0.82
       )
         return;
       const h = T.MathUtils.clamp(
@@ -119,9 +130,18 @@ export function tape(scene, time, play) {
       center.set(0.5 + 0.5 * point.x, 0.5 + 0.5 * point.y);
       center.x = T.MathUtils.clamp(center.x, size.x * 0.5, 1 - size.x * 0.5);
       center.y = T.MathUtils.clamp(center.y, size.y * 0.5, 1 - size.y * 0.5);
+      // Preserve the head in the punch-in even when the original crop
+      // had to shift to avoid sampling beyond the edge of the frame.
+      const focus = shader.uniforms.focus.value;
+      focus.set(
+        (0.5 + 0.5 * point.x - center.x) / size.x,
+        (0.5 + 0.5 * point.y - center.y) / size.y + (checkSight ? 0.18 : 0),
+      );
+      focus.clampScalar(-0.21, 0.21);
       wanted = true;
     },
-    update(camera, t, active) {
+    update(camera, t, active, readAge, cutAge) {
+      spill.position.set(-0.1, 1.08, 0.27);
       const show = active && saved;
       screens.visible = show;
       if (!show && line) {
@@ -149,6 +169,7 @@ export function tape(scene, time, play) {
       const zoom = closeAt !== undefined && t >= closeAt;
       shader.uniforms.closeUp.value = zoom ? 1 : 0;
       spill.intensity = show ? (zoom ? 0.095 : 0.047) : 0;
+      terminal.update(readAge, cutAge, spill);
       if (!wanted) return;
       wanted = false;
       saved = true;

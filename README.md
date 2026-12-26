@@ -73,7 +73,9 @@ The build embeds the local motion in the game. Keep the FBX and generated privat
 
 ## File 0614 encounters
 
-Taking the archive file triggers a single distressed witness. For the private build, put the ElevenLabs effects in `private/sob.mp3` and `private/shriek.mp3`. Use the Mixamo Fitness Grandma rig with skin. The runtime uses the baked first pose and the arm-down frame to separate the limbs, then adds a gathered gown and weighted locks. The voice plays through a second, quieter phrase before the recoil at 8.05 seconds.
+Taking the archive file triggers a single distressed witness. For the private build, put the ElevenLabs effects in `private/sob.mp3` and `private/shriek.mp3`. Use the Mixamo Fitness Grandma rig with skin. The runtime identifies each hand in the arms-down frame and interpolates the six baked poses on separate timings. The second cry fades into a held breath before the scream rises at 12.4 seconds. Seeing her and turning fully away in the archive aisle can change where she stands once per shift.
+
+The D8 terminal identifies the missing unit when the file is returned. The last call comes from that same extension after the line is cut at D7. Both terminals share a phosphor texture and one local light with the bodycam replay. The HUD meter reads the game mix only.
 
 ```sh
 mkdir -p private

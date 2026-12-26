@@ -1,8 +1,11 @@
-// The 4.2 s recording plays through, followed by a quieter broken reprise.
-// Distance changes the stereo image, never the length of the performance.
-export const repriseAt = 4.78;
-export const cryEnds = 7.08;
-export const screamAt = 8.05;
+// Timing follows the actual phrases in the recording, independent of distance.
+export const firstCry = { rate: 0.93 };
+export const repriseAt = 5.43;
+export const secondCry = { offset: 1.08, rate: 0.85 };
+export const cryEnds = 9.13;
+export const inhaleAt = 9.86;
+export const screamAt = 12.4;
+export const scream = { rate: 0.92, fadeIn: 0.37 };
 export function performanceAt(age) {
   const ease = (a, b) => {
     const u = Math.min(1, Math.max(0, (age - a) / (b - a)));
@@ -15,8 +18,11 @@ export function performanceAt(age) {
     (1 - ease(cryEnds - 0.32, cryEnds));
   return {
     tremor,
-    recoil: ease(screamAt, screamAt + 0.25),
-    lag: ease(screamAt + 0.085, screamAt + 0.45),
+    dropLeft: ease(4.48, 7.94),
+    dropRight: ease(6.96, 9.68),
+    bow: ease(2.6, 9.4),
+    recoil: ease(screamAt, screamAt + 0.36),
+    lag: ease(screamAt + 0.085, screamAt + 0.54),
     after,
   };
 }

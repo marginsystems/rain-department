@@ -110,3 +110,47 @@ export function trackContacts(poses, count, frames, points) {
     }
   };
 }
+
+// Repair the quantized pose stream once, before blending. Each buried sample
+// raises a small smooth patch. Reject neighbours that travel apart during
+// the gait, such as a palm passing a knee. This also works across the
+// arbitrary coordinate planes used to label shadow contacts.
+// Linear interpolation between repaired poses cannot dip below the floor.
+export function groundClip(poses, count) {
+  const stride = count * 3;
+  const out = poses.slice();
+  const radius = 1450; // 14.5 cm in the clip's 0.1 mm units
+  function samePatch(i, j) {
+    if (i === j) return true;
+    for (
+      let a = i % stride, b = j % stride;
+      a < poses.length;
+      a += stride, b += stride
+    ) {
+      const x = poses[a - 1] - poses[b - 1],
+        y = poses[a] - poses[b],
+        z = poses[a + 1] - poses[b + 1];
+      if (x * x + y * y + z * z > 4 * radius * radius) return false;
+    }
+    return true;
+  }
+  for (let start = 0; start < poses.length; start += stride) {
+    const end = start + stride;
+    const buried = [];
+    for (let i = start + 1; i < end; i += 3) if (poses[i] < 0) buried.push(i);
+    if (!buried.length) continue;
+    for (let i = start + 1; i < end; i += 3) {
+      if (poses[i] > radius) continue;
+      let lift = 0;
+      for (const j of buried) {
+        const dx = poses[i - 1] - poses[j - 1],
+          dy = poses[i] - poses[j],
+          dz = poses[i + 1] - poses[j + 1];
+        const w = 1 - (dx * dx + dy * dy + dz * dz) / (radius * radius);
+        if (w > 0 && samePatch(i, j)) lift = Math.max(lift, -poses[j] * w * w);
+      }
+      out[i] += Math.round(lift);
+    }
+  }
+  return out;
+}

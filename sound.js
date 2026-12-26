@@ -1,9 +1,22 @@
+import { extensionTone } from "./callback-audio.js";
 import { REMIX } from "./remix.config.js";
 import assets from "./assets.js";
 import { Vector3 } from "three";
-export function mix(ctx, camera, ambience = ctx.createGain()) {
+export function mix(
+  ctx,
+  camera,
+  ambience = ctx.createGain(),
+  output = ctx.destination,
+) {
   // Build the short RF burst before approach so it never waits for an MP3.
   const clips = new Map();
+  const extension = ctx.createBuffer(
+    1,
+    Math.ceil(0.8 * ctx.sampleRate),
+    ctx.sampleRate,
+  );
+  extensionTone(extension.getChannelData(0), ctx.sampleRate);
+  clips.set("extension", extension);
   const burst = ctx.createBuffer(
     1,
     Math.round(ctx.sampleRate * 0.22),
@@ -89,7 +102,7 @@ export function mix(ctx, camera, ambience = ctx.createGain()) {
         .catch(() => console.warn("Unable to decode", id));
   }
   const master = ctx.createDynamicsCompressor();
-  master.connect(ctx.destination);
+  master.connect(output);
   ambience.connect(master);
   function play(id, position, level = 1, options = {}) {
     if (options.reverse) id += "-back";
@@ -120,14 +133,15 @@ export function mix(ctx, camera, ambience = ctx.createGain()) {
       pan.pan.value = Math.random() < 0.5 ? -0.86 : 0.86;
     if (options.pan !== undefined) pan.pan.value = options.pan;
     gain.gain.value = level;
-    source
-      .connect(pan)
-      .connect(gain)
-      .connect(id === "room" ? ambience : master);
-    if (options.offset) {
-      gain.gain.value = 0;
-      gain.gain.linearRampToValueAtTime(level, ctx.currentTime + 0.06);
-    }
+    pan.connect(gain).connect(id === "room" ? ambience : master);
+    // Keep the attack separate from the continuously tracked distance gain.
+    const attack = options.fadeIn ?? (options.offset ? 0.06 : 0);
+    if (attack) {
+      const envelope = ctx.createGain();
+      source.connect(envelope).connect(pan);
+      envelope.gain.setValueAtTime(0, ctx.currentTime);
+      envelope.gain.linearRampToValueAtTime(1, ctx.currentTime + attack);
+    } else source.connect(pan);
     source.start(0, options.offset ?? 0);
     return {
       stop() {
@@ -152,10 +166,10 @@ export function mix(ctx, camera, ambience = ctx.createGain()) {
   }
   return play;
 }
-export function tension(ctx) {
+export function tension(ctx, output = ctx.destination) {
   const out = ctx.createGain();
   out.gain.value = 0;
-  out.connect(ctx.destination);
+  out.connect(output);
   for (const hz of REMIX.sound.dreadTones) {
     const osc = ctx.createOscillator();
     osc.frequency.value = hz;

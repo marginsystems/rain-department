@@ -20,7 +20,10 @@ function body(data) {
       z = rest[3 * v + 2];
     return (
       y < 0.34 ||
-      (down[3 * v + 1] < 1.35 && y > 0.97 && (z > 0.168 || x > 0.155))
+      (down[3 * v + 1] < 1.12 &&
+        (down[3 * v + 1] < 0.83 || Math.abs(down[3 * v]) > 0.123) &&
+        y > 0.97 &&
+        (z > 0.168 || x > 0.155))
     );
   };
   for (let i = 0; i < count; i += 3) {
@@ -31,6 +34,7 @@ function body(data) {
   geo.setIndex(visible);
   geo.setAttribute("position", new T.BufferAttribute(rest, 3));
   geo.computeVertexNormals();
+
   return new T.Mesh(
     geo,
     new T.MeshStandardMaterial({
@@ -43,21 +47,98 @@ function body(data) {
   );
 }
 
+// The baked actor straightens while lowering her hands. Move the elbows
+// out from the ribs, compensating for the original spine motion so the
+// wrists clear the front of the dress and hang beside the skirt.
+function fallingArms(skin, data) {
+  const [n, count] = new Uint32Array(data.buffer, 0, 2);
+  const g = skin.geometry;
+  const rest = g.attributes.position;
+  const points = Array.from(new Set(g.index.array));
+  // The thumb crosses the centreline in the crying pose. Assign sides
+  // only in the relaxed pose, where hands are well separated.
+  const down = new Float32Array(data.buffer, 8 + 4 * count + 5 * n * 12, n * 3);
+  const phases = [0, 0.08, 0.25, 0.5, 0.75, 1];
+  const frames = phases.map((u, k) => {
+    const src = new Float32Array(
+      data.buffer,
+      8 + 4 * count + k * n * 12,
+      n * 3,
+    );
+    const dst = rest.clone();
+    for (const i of points) {
+      const side = Math.sign(down[i * 3]);
+      const spread = smooth(u, 0, 0.72);
+      const hang = 1 - smooth(src[3 * i + 1], 0.58, 1.01);
+      // Pronate through the forearm, around the wrist, instead of
+      // presenting both palms edge-on. Keep the elbows within the cuffs.
+      const twist =
+        -side *
+        (side > 0 ? 0.65 : 0.42) *
+        smooth(u, 0.64, 1) *
+        (1 - smooth(down[3 * i + 1], 0.67, 0.97));
+      const x = src[i * 3] - side * 0.116,
+        z = src[i * 3 + 2] - 0.105;
+      const curl =
+        smooth(u, 0.67, 1) * (1 - smooth(down[i * 3 + 1], 0.52, 0.635));
+      dst.setXYZ(
+        i,
+        side * (0.116 + spread * (0.05 + 0.133 * hang) - 0.007 * curl) +
+          x * cos(twist) +
+          z * sin(twist),
+        src[3 * i + 1] + 0.035 * u + 0.011 * curl,
+        0.105 +
+          z * cos(twist) -
+          x * sin(twist) +
+          0.12 * u -
+          0.17 * sin(PI * u) * smooth(rest.getY(i), 1.14, 1.53),
+      );
+    }
+    return dst.array;
+  });
+  const coords = rest.clone();
+  g.setAttribute("position", coords);
+  g.boundingSphere = new T.Sphere(new T.Vector3(0, 1, 0.2), 1);
+  let l, r;
+  return (left, right) => {
+    if (l === left && r === right) return;
+    l = left;
+    r = right;
+    for (const sign of [-1, 1]) {
+      const t = sign < 0 ? left : right;
+      const b = phases.findIndex((p, j) => j > 0 && p >= t);
+      const a = b - 1,
+        weight = (t - phases[a]) / (phases[b] - phases[a]);
+      for (const i of points) {
+        if (Math.sign(down[i * 3]) !== sign) continue;
+        for (let j = i * 3; j < i * 3 + 3; j++)
+          coords.array[j] = T.MathUtils.lerp(
+            frames[a][j],
+            frames[b][j],
+            weight,
+          );
+      }
+    }
+    coords.needsUpdate = true;
+    g.computeVertexNormals();
+  };
+}
+
 // Rows follow the forward pitch of the spine. Damp fabric gathers at the
 // shoulder yoke and hangs from the hips with a dark tide mark at the hem.
 function gown() {
   const profile = new T.CatmullRomCurve3(
     [
-      [0.263, 0.193, 0.01],
-      [0.25, 0.18, 0.009],
-      [0.239, 0.174, 0.01],
-      [0.236, 0.179, 0.01],
-      [0.225, 0.177, 0.016],
-      [0.207, 0.168, 0.024],
-      [0.195, 0.152, 0.067],
-      [0.201, 0.152, 0.096],
-      [0.222, 0.151, 0.129],
-      [0.238, 0.145, 0.152],
+      [0.245, 0.193, 0.01],
+      [0.23, 0.18, 0.009],
+      [0.216, 0.174, 0.01],
+      [0.209, 0.179, 0.01],
+      [0.21, 0.177, 0.016],
+      [0.196, 0.168, 0.024],
+      [0.163, 0.142, 0.067],
+      [0.176, 0.142, 0.096],
+      [0.197, 0.141, 0.129],
+      [0.214, 0.137, 0.152],
       [0.077, 0.091, 0.195],
     ].map((p) => new T.Vector3(...p)),
   );
@@ -71,19 +152,19 @@ function gown() {
       p = profile.getPoint(v);
     const fold = sin(19 * a + 0.7 * sin(7 * a + v * 4) + 0.4 * sin(12 * v + a));
     const ridge = sin(9 * a + 2 * v) + 0.4 * sin(32 * a - v * 4);
-    const wet = 1 - smooth(v + 0.022 * ridge, 0.02, 0.24);
+    const wet = 1 - smooth(v + 0.04 * ridge + 0.018 * fold, 0.02, 0.24);
     const r =
       (0.009 * fold + 0.011 * ridge + 0.004 * sin(43 * v + sin(a * 7) * 1.2)) *
       (1 - 0.7 * v);
     const y =
-      0.063 +
-      1.362 * v +
-      (1 - smooth(v, 0, 0.2)) * (0.017 * ridge + 0.009 * fold);
+      0.072 +
+      1.353 * v +
+      (1 - smooth(v, 0, 0.2)) * (0.022 * ridge + 0.016 * fold);
     pos.setXYZ(i, (p.x + r) * sin(a), y, (p.y + r) * cos(a) + p.z);
     const c =
-      (0.68 +
-        0.08 * fold +
-        0.045 * ridge -
+      (0.59 +
+        0.105 * fold +
+        0.061 * ridge -
         0.11 * sin(4 * a + v) +
         0.076 * sin(17 * a + sin(31 * v) + sin(6 * a))) *
       (1 - 0.81 * wet);
@@ -121,7 +202,8 @@ function locks() {
   for (let i = 0; i < 138; i++) {
     const a = (i * 2 * PI) / 138,
       start = points.length / 3;
-    const length = 0.395 + rand() * 0.22 + 0.07 * cos(a * 3);
+    const length =
+      0.47 + rand() * 0.24 + 0.095 * cos(a * 3) + 0.052 * sin(9 * a);
     const width = i % 3 === 0 ? 0.016 : 0.13 + rand() * 0.12;
     const wave = rand() * 6,
       tint = 0.34 + 0.66 * rand(),
@@ -136,13 +218,16 @@ function locks() {
             a +
             (u - 0.5) * width * (1 - 0.98 * f) +
             0.07 * v * sin(wave + 5 * v);
-        const r = sin(h) * (0.116 + shell + 0.004 * sin(PI * u) + 0.017 * v);
+        const r = sin(h) * (0.105 + shell + 0.004 * sin(PI * u) + 0.024 * v);
         const drop = Math.max(0, (v - 0.34) / 0.66);
-        const x = r * sin(theta) + drop * (0.018 * sin(wave + 6 * v) - 0.024);
+        const x =
+          r * sin(theta) +
+          drop *
+            (0.014 * sin(wave + 6 * v) - 0.014 + 0.022 * sin(11 * v + 4 * a));
         const y = 0.154 * cos(h) - length * drop;
         const z =
           (r + 0.027 * sin(h)) * cos(theta) +
-          0.068 * drop +
+          (0.061 + 0.024 * sin(a * 5 + 10 * v)) * drop +
           0.016 * sin(v * 7 + wave) * drop;
         points.push(x, y, z);
         uv.push(u * 0.075, v);
@@ -174,9 +259,9 @@ function locks() {
       ...grain(),
       color: 0x211e1b,
       vertexColors: true,
-      roughness: 0.48,
+      roughness: 0.61,
       normalScale: new T.Vector2(0.14, 0.05),
-      specularIntensity: 0.38,
+      specularIntensity: 0.15,
       side: T.DoubleSide,
     }),
   );
@@ -215,17 +300,22 @@ export function apparition(data) {
   sleeveMaterial.color.setHex(0xa49e89);
   for (const side of [-1, 1]) {
     const sleeve = new T.Mesh(
-      new T.CylinderGeometry(0.072, 0.086, 0.227, 32, 12, false),
+      new T.CylinderGeometry(0.063, 0.085, 0.31, 40, 20, false),
       sleeveMaterial,
     );
-    sleeve.position.set(side * 0.184, 0.297, 0.189);
-    sleeve.rotation.set(-0.46, 0, side * 0.17);
+    sleeve.position.set(side * 0.177, 0.263, 0.186);
+    sleeve.rotation.set(-0.36, 0, side * 0.235);
     const pos = sleeve.geometry.attributes.position;
     for (let i = 0; i < pos.count; i++) {
       const r =
         1 +
-        0.05 * sin(9 * Math.atan2(pos.getX(i), pos.getZ(i)) + pos.getY(i) * 5);
-      pos.setXYZ(i, pos.getX(i) * r, pos.getY(i), pos.getZ(i) * r);
+        0.1 * sin(9 * Math.atan2(pos.getX(i), pos.getZ(i)) + pos.getY(i) * 5);
+      pos.setXYZ(
+        i,
+        pos.getX(i) * r - side * 0.042 * smooth(pos.getY(i), 0.06, 0.156),
+        pos.getY(i) + (r - 1) * 0.11,
+        pos.getZ(i) * r,
+      );
     }
     sleeve.geometry.computeVertexNormals();
     spine.add(sleeve);
@@ -255,12 +345,17 @@ export function apparition(data) {
   skull.material.color.setHex(0x211e1b);
   const hair = locks();
   head.add(skull, hair);
-  root.userData.pose = ({ tremor, recoil, lag }) => {
+  const lowerHands = fallingArms(skin, data);
+  root.userData.pose = ({ tremor, recoil, lag, dropLeft, dropRight, bow }) => {
+    lowerHands(dropLeft, dropRight);
+    head.position.y = 0.584 - 0.095 * bow * (1 - recoil);
+    head.position.z = 0.259 + 0.082 * bow * (1 - recoil);
+    head.rotation.y = 0.22 * bow - 0.39 * recoil;
     cloth.morphTargetInfluences[0] = recoil - tremor / 0.31;
     spine.rotation.x = tremor - 0.31 * recoil;
-    head.rotation.z = -0.13 + 0.42 * recoil + tremor;
+    head.rotation.z = -0.095 - 0.18 * bow + 0.61 * recoil + tremor;
     hair.rotation.x = 0.26 * lag;
-    hair.rotation.z = -0.37 * lag;
+    hair.rotation.z = 0.14 * bow - 0.57 * lag;
   };
   return root;
 }

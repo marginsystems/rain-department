@@ -1,5 +1,5 @@
 import { bindGrain } from "./surface.js";
-import { trackContacts } from "./actor-contact.js";
+import { groundClip, trackContacts } from "./actor-contact.js";
 import * as T from "three";
 // Only include locally baked motion in the finished game. Public clones use IK.
 import assets from "./assets.js";
@@ -13,7 +13,8 @@ export function mannequin(body, sitting = false, contacts) {
   const g = new T.BufferGeometry();
   g.setIndex(new T.BufferAttribute(new Uint16Array(buffer, 12, indices), 1));
   const weights = new Uint16Array(buffer, 12 + 2 * indices, count);
-  const poses = new Int16Array(buffer, 12 + 2 * (indices + count));
+  const raw = new Int16Array(buffer, 12 + 2 * (indices + count));
+  const poses = sitting ? raw : groundClip(raw, count);
   const position = new T.BufferAttribute(
     new Float32Array(count * 3),
     3,

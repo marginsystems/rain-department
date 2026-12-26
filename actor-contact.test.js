@@ -54,3 +54,29 @@ test("witness contacts stay on the figure and do not write depth", () => {
   assert.equal(shadow.material.depthWrite, false);
   assert.ok(shadow.geometry.attributes.shade.array.every((v) => v > 0));
 });
+
+import { groundClip } from "./actor-contact.js";
+test("grounding raises a whole knee patch without lifting the other contacts or changing the source", () => {
+  const poses = new Int16Array([
+    0, -284, 0, 30, -235, 11, -6100, 0, 1000, 0, 780, 0, 30, 90, 11, -6100, -6,
+    1000,
+  ]);
+  const fixed = groundClip(poses, 3);
+  assert.equal(poses[1], -284);
+  assert.equal(fixed[1], 0);
+  assert.ok(fixed[4] > 30);
+  assert.equal(fixed[7], 0);
+  assert.equal(fixed[10], 780);
+  assert.equal(fixed[16], 0);
+});
+
+test("a palm crossing a buried knee stays planted even on the same side", () => {
+  const poses = new Int16Array([
+    -110, -270, 850, -90, 0, 855, -130, -220, 858, -2500, 120, 900, 4100, 50,
+    875, -2530, 150, 906,
+  ]);
+  const fixed = groundClip(poses, 3);
+  assert.equal(fixed[1], 0);
+  assert.equal(fixed[4], 0);
+  assert.ok(fixed[7] > 30);
+});
