@@ -1,16 +1,16 @@
 import { REMIX } from "./remix.config.js";
 import * as T from "three";
 import assets from "./assets.js";
-const hits = new Uint16Array(assets["rain.bin"].buffer);
-// Each trajectory ends on its receiver. The next group of particles launches
-// from that same position and phase, including the streams at the desk edge.
-function receiver(x, z) {
-  const i = Math.min(511, Math.floor((x / 2.36 + 0.5) * 512));
-  const j = Math.min(383, Math.floor(((z + 0.38) / 1.69) * 384));
-  return hits[j * 512 + i] * 0.001 + 0.003;
-}
 
 export function rain(scene, time, flash, viewport, field) {
+  const hits = new Uint16Array(assets["rain.bin"].buffer);
+  // Each trajectory ends on its receiver. The next group of particles launches
+  // from that same position and phase, including the streams at the desk edge.
+  function receiver(x, z) {
+    const i = Math.min(511, Math.floor((x / 2.36 + 0.5) * 512));
+    const j = Math.min(383, Math.floor(((z + 0.38) / 1.69) * 384));
+    return hits[j * 512 + i] * 0.001 + 0.003;
+  }
   const drops = [],
     params = [];
   function add(x, y, z, r, phase, type) {
@@ -51,6 +51,7 @@ export function rain(scene, time, flash, viewport, field) {
     "landing",
     new T.InstancedBufferAttribute(new Float32Array(drops), 3),
   );
+  delete assets["rain.bin"];
   g.setAttribute(
     "seed",
     new T.InstancedBufferAttribute(new Float32Array(params), 3),
@@ -123,6 +124,8 @@ export function rain(scene, time, flash, viewport, field) {
   );
   streaks.frustumCulled = false;
   streaks.renderOrder = 3;
+  streaks.matrixAutoUpdate = false;
+  streaks.updateMatrix();
   scene.add(streaks);
   runoff(scene, time, flash, cuts);
 }
@@ -176,5 +179,7 @@ function runoff(scene, time, flash, cuts) {
   );
   sheet.frustumCulled = false;
   sheet.renderOrder = 2;
+  sheet.matrixAutoUpdate = false;
+  sheet.updateMatrix();
   scene.add(sheet);
 }

@@ -6,18 +6,28 @@ import desk from "./desk.png?inline";
 import partition from "./partition.png?inline";
 import floor from "./floor.png?inline";
 
+const loader = new T.TextureLoader();
+async function loadBake(url) {
+  const map = await loader.loadAsync(url);
+  map.anisotropy = 8;
+  return map;
+}
+const [deskMap, partitionMap, floorMap] = await Promise.all([
+  loadBake(desk),
+  loadBake(partition),
+  loadBake(floor),
+]);
+
 export function lighting(scene) {
-  const maps = {};
-  for (const [key, url] of Object.entries({ desk, partition, floor })) {
-    maps[key] = new T.TextureLoader().load(url);
-    maps[key].anisotropy = 8;
-  }
+  const maps = { desk: deskMap, partition: partitionMap, floor: floorMap };
   specs.forEach(({ cells, center, extent, name }, i) => {
     const [w, h, l] = cells;
     const grid = new LightProbeGridWebGL(...extent, ...cells);
     grid.name = name;
     grid.position.fromArray(center);
     grid.updateBoundingBox();
+    grid.matrixAutoUpdate = false;
+    grid.updateMatrix();
     grid.priority = i;
     const data = new Uint16Array(assets[name + ".sh.bin"].buffer);
     if (data.length !== w * h * (l + 2) * 28)

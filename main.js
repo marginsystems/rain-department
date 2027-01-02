@@ -22,7 +22,11 @@ import { storm } from "./storm.js";
 import { wayTo } from "./guide.js";
 import { line } from "./line.js";
 const touchInput = matchMedia("(pointer:coarse)");
-const renderer = new T.WebGLRenderer({ powerPreference: "high-performance" });
+const renderer = new T.WebGLRenderer({
+  depth: false,
+  stencil: false,
+  powerPreference: "high-performance",
+});
 const canvas = renderer.domElement;
 document.body.append(canvas);
 renderer.shadowMap.enabled = true;
@@ -69,7 +73,12 @@ moon.shadow.bias = -0.0003;
 moon.shadow.normalBias = 0.006;
 moon.shadow.autoUpdate = false;
 moon.shadow.needsUpdate = true;
-scene.add(moon, new T.HemisphereLight(0xb5d6ff, 0x64545a, 0.04));
+moon.matrixAutoUpdate = false;
+moon.updateMatrix();
+const hemi = new T.HemisphereLight(0xb5d6ff, 0x64545a, 0.04);
+hemi.matrixAutoUpdate = false;
+hemi.updateMatrix();
+scene.add(moon, hemi);
 const torch = new T.SpotLight(
   REMIX.player.torchColor,
   REMIX.player.torchStrength,
@@ -80,6 +89,8 @@ const torch = new T.SpotLight(
 scene.add(torch, torch.target);
 const phone = new T.PointLight(REMIX.phone.lightColor, 0, 0.68);
 phone.position.set(-0.6, 1.08, 0.31);
+phone.matrixAutoUpdate = false;
+phone.updateMatrix();
 scene.add(phone);
 const chairScare = seated(scene, play, mannequin);
 const filed = { position: folder.position.clone(), turn: folder.rotation.y };
@@ -104,8 +115,13 @@ let spunAt;
 const animateCrawler = createCrawler(scene);
 let glimpse = sightings(open);
 const signal = { value: 1 };
+let firstFrame = false,
+  contextLost = false,
+  disposed = false,
+  last = performance.now();
 const post = bodycam(renderer, time, signal);
 onresize = () => {
+  if (contextLost || disposed) return;
   // Phones and tablets draw fewer pixels to keep within their memory. Computers draw them all.
   renderer.setPixelRatio(
     touchInput.matches ? Math.min(devicePixelRatio, 1.5) : devicePixelRatio,
@@ -137,7 +153,9 @@ let yaw = -0.251,
   stage = 0,
   since = 0,
   ctx,
-  ring, meterBus,
+  ring,
+  ringing = false,
+  meterBus,
   drag,
   stick,
   playing = false,
@@ -159,17 +177,27 @@ function sound(on) {
     localStorage.setItem("rain-department.sound", on ? "on" : "off");
   } catch {}
   if (!on) {
-    ctx?.suspend();
+    ctx?.suspend().catch(() => {});
     return;
   }
   if (!ctx) listen();
-  if (startedAt !== undefined) ctx?.resume();
+  if (startedAt !== undefined) ctx?.resume().catch(() => {});
+}
+function wakeAudio() {
+  if (
+    soundOn &&
+    startedAt !== undefined &&
+    ctx &&
+    ctx.state !== "running" &&
+    ctx.state !== "closed"
+  )
+    ctx.resume().catch(() => {});
 }
 /** Builds the sound, silent. That can take half a second, so it happens while loading. */
 function listen() {
   if (!window.AudioContext) return; // plays silent
   ctx = new AudioContext();
-  ctx.suspend();
+  ctx.suspend().catch(() => {});
   room=ctx.createGain();
   meterBus=levelMeter(ctx);
   meterBus.node.connect(ctx.destination);
@@ -194,6 +222,7 @@ function listen() {
   }
   ring = ctx.createGain();
   ring.gain.value = 0;
+  ringing = false;
   ring.connect(meterBus.node);
   for (const freq of REMIX.phone.ringTones) {
     const osc = ctx.createOscillator();
@@ -299,10 +328,14 @@ function lockMouse() {
   // Unfocused previews and embedded browsers can refuse pointer lock.
   canvas.requestPointerLock?.()?.catch(() => {});
 }
+const stickEl = $("#stick"),
+  stickKnob = $("#stick i"),
+  useButton = $("#use"),
+  nvButton = $("#nv");
 function holdStick(next) {
   stick = next;
-  $("#stick").classList.toggle("held", !!next);
-  $("#stick i").style.transform = "";
+  stickEl.classList.toggle("held", !!next);
+  stickKnob.style.transform = "";
 }
 $("#start").onclick = $("#again").onclick = begin;
 $("#maker").onclick = (e) => {
@@ -317,6 +350,7 @@ $("#maker").onkeydown = (e) => {
 };
 let freeLook = null;
 onkeydown = (e) => {
+  wakeAudio();
   if (e.code === "Escape") freeLook = null;
   if (["Space", "ArrowUp", "ArrowDown"].includes(e.code)) e.preventDefault();
   if (e.code === "KeyM" && !e.repeat) sound(!soundOn);
@@ -348,12 +382,73 @@ onblur = () => {
   freeLook = drag = null;
   holdStick(null);
 };
+function stopLoop() {
+  renderer.setAnimationLoop(null);
+}
+function startLoop() {
+  if (contextLost || disposed) return;
+  if (document.hidden && firstFrame) return;
+  last = performance.now();
+  renderer.setAnimationLoop(render);
+}
 document.addEventListener("visibilitychange", () => {
-  if (document.hidden) ctx?.suspend();
-  else if (soundOn && startedAt !== undefined) ctx?.resume();
+  if (disposed) return;
+  if (document.hidden) {
+    if (firstFrame) stopLoop();
+    keys.clear();
+    freeLook = drag = null;
+    holdStick(null);
+    ctx?.suspend().catch(() => {});
+  } else {
+    startLoop();
+    if (soundOn && startedAt !== undefined) ctx?.resume().catch(() => {});
+  }
 });
-$("#use").onclick = use;
-$("#nv").onclick = toggleNight;
+canvas.addEventListener("webglcontextlost", (e) => {
+  e.preventDefault();
+  contextLost = true;
+  stopLoop();
+  ctx?.suspend().catch(() => {});
+});
+canvas.addEventListener("webglcontextrestored", () => {
+  if (disposed) return;
+  contextLost = false;
+  moon.shadow.needsUpdate = true;
+  onresize();
+  startLoop();
+  if (!document.hidden && soundOn && startedAt !== undefined)
+    ctx?.resume().catch(() => {});
+});
+window.addEventListener("pagehide", (e) => {
+  if (firstFrame) stopLoop();
+  if (e.persisted) {
+    ctx?.suspend().catch(() => {});
+    return;
+  }
+  disposed = true;
+  stopLoop();
+  if (ctx && ctx.state !== "closed") ctx.close().catch(() => {});
+  reflection.dispose();
+  post.dispose();
+  recording.target.dispose();
+  moon.shadow.map?.dispose();
+  renderer.dispose();
+});
+window.addEventListener("pageshow", (e) => {
+  if (!e.persisted || disposed) return;
+  if (!document.hidden && !contextLost) {
+    startLoop();
+    if (soundOn && startedAt !== undefined) ctx?.resume().catch(() => {});
+  }
+});
+useButton.onclick = () => {
+  wakeAudio();
+  use();
+};
+nvButton.onclick = () => {
+  wakeAudio();
+  toggleNight();
+};
 $("#sound").onclick = () => sound(!soundOn);
 document.addEventListener("mousemove", (e) => {
   if (document.pointerLockElement !== canvas) return;
@@ -365,6 +460,7 @@ document.addEventListener("pointerlockchange", () => {
   if (!document.pointerLockElement) keys.clear();
 });
 canvas.onpointerdown = (e) => {
+  wakeAudio();
   if (!playing) return;
   if (e.pointerType === "mouse") {
     if (!document.pointerLockElement) {
@@ -400,7 +496,7 @@ canvas.onpointermove = (e) => {
     stick.u = (e.clientX - stick.x) / 44;
     stick.v = (stick.y - e.clientY) / 44;
     const out = 30 / Math.max(1, Math.hypot(stick.u, stick.v));
-    $("#stick i").style.transform =
+    stickKnob.style.transform =
       `translate(${stick.u * out}px, ${-stick.v * out}px)`;
   }
 };
@@ -411,9 +507,11 @@ canvas.onpointerup =
       if (stick?.id === e.pointerId) holdStick(null);
       if (drag?.id === e.pointerId) drag = null;
     };
-let last = performance.now(),
-  previousSecond,
-  previousMeter;
+let previousSecond,
+  previousMeter,
+  useReady = false,
+  nvReady = false,
+  pressedSound;
 const clockLabel = $("time"),
   soundLabel = $("#sound"),
   say = line($("#line")),
@@ -568,12 +666,14 @@ function render(now) {
   }
   const call = stage === 0 && t % REMIX.phone.ringEvery < REMIX.phone.ringSeconds;
   phone.intensity = call ? 0.048 + 0.019 * Math.sin(t * 30) : 0;
-  if (ring)
+  if (ring && call !== ringing) {
+    ringing = call;
     ring.gain.setTargetAtTime(
       call ? REMIX.sound.ring : 0,
       ctx.currentTime,
       0.04,
     );
+  }
   if (
     stage === 1 &&
     age > release &&
@@ -697,11 +797,15 @@ function render(now) {
         ? "CLICK TO LOOK AROUND"
         : "",
   );
-  if (ready !== $("#use").classList.contains("ready"))
-    $("#use").classList.toggle("ready", ready);
+  if (ready !== useReady) {
+    useReady = ready;
+    useButton.classList.toggle("ready", ready);
+  }
   const needsNight = playing && stage === 3 && !nightUsed;
-  if (needsNight !== $("#nv").classList.contains("ready"))
-    $("#nv").classList.toggle("ready", needsNight);
+  if (needsNight !== nvReady) {
+    nvReady = needsNight;
+    nvButton.classList.toggle("ready", needsNight);
+  }
   const second = Math.floor(t);
   if (second !== previousSecond) {
     previousSecond = second;
@@ -719,7 +823,10 @@ function render(now) {
   if (meter !== previousMeter) {
     previousMeter = meter;
     writeSound(meter, soundOn);
-    soundLabel.ariaPressed = soundOn;
+    if (pressedSound !== soundOn) {
+      pressedSound = soundOn;
+      soundLabel.ariaPressed = soundOn;
+    }
   }
   if (playing && !locked && !dead && !threat.respawn)
     steps.update(t, x, z, yaw, step, walk);
@@ -737,6 +844,7 @@ function render(now) {
     setTimeout(() => startup.remove(), 600);
     show("title");
     window.OWA?.ready();
+    if (document.hidden) stopLoop();
   }
 }
 /** The end of the shift: how long the recording ran, and the way back in. */
@@ -751,7 +859,8 @@ function finish(t) {
     ` The recording ran for ${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, "0")}.`;
   show("ending");
 }
-let firstFrame = false;
+scene.updateMatrixWorld(true);
+scene.matrixAutoUpdate = false;
 post.prepare(scene, camera);
 if (soundOn) listen();
-renderer.setAnimationLoop(render);
+startLoop();

@@ -47,6 +47,7 @@ export function follower(play, random = Math.random) {
 // Only the small, cropped still survives. No second camera or readback.
 export function tape(scene, time, play, card) {
   const still = new T.WebGLRenderTarget(512, 360, {
+    format: T.RedFormat,
     depthBuffer: false,
     generateMipmaps: true,
     minFilter: T.LinearMipmapLinearFilter,
@@ -85,8 +86,12 @@ export function tape(scene, time, play, card) {
   for (const x of [-2.42, -0.1, 2.76]) {
     const monitor = new T.Mesh(plane, shader);
     monitor.position.set(x, 1.035, 0.023);
+    monitor.matrixAutoUpdate = false;
+    monitor.updateMatrix();
     screens.add(monitor);
   }
+  screens.matrixAutoUpdate = false;
+  screens.updateMatrix();
   const spill = new T.PointLight(0xa4ffee, 0, 1.5);
   spill.position.set(-0.1, 1.08, 0.27);
   screens.visible = false;

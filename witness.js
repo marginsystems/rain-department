@@ -13,8 +13,10 @@ import {
 } from "./witness-beat.js";
 
 export function witness(scene, play) {
+  const hasSob = !!assets["private/sob.mp3"];
   const data = assets["private/witness.bin"];
   const figure = data && apparition(data);
+  delete assets["private/witness.bin"];
   const light = new T.PointLight(0xb0d4ef, 0, 2.8);
   const source = new T.Vector3();
   if (figure) {
@@ -37,8 +39,7 @@ export function witness(scene, play) {
       hide();
     },
     start(t, camera) {
-      if (since !== undefined || (!figure && !assets["private/sob.mp3"]))
-        return;
+      if (since !== undefined || (!figure && !hasSob)) return;
       since = t;
       phase = 0;
       relocate = blindSpot();

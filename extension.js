@@ -31,6 +31,7 @@ export function extensionCard(canvas) {
     label(y ? "LINE DISCONNECTED" : "BODYCAM   03", y + 629, 74);
   }
   const map = new T.CanvasTexture(canvas);
+  map.format = T.RedFormat;
   map.minFilter = T.LinearMipmapLinearFilter;
   map.anisotropy = 16;
   return map;

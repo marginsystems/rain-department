@@ -66,6 +66,8 @@ export function lightning(scene, flash, origin, play) {
   });
   const arc = new T.Mesh(new T.BufferGeometry(), material);
   arc.renderOrder = 2;
+  arc.matrixAutoUpdate = false;
+  arc.updateMatrix();
   scene.add(arc);
   let last = -100,
     next = firstLightning[0] + Math.random() * firstLightning[1],
@@ -130,8 +132,12 @@ export function monitorFlash(scene, play) {
     }),
   );
   crt.position.set(-0.1, 1.035, 0.023);
+  crt.matrixAutoUpdate = false;
+  crt.updateMatrix();
   const spill = new T.PointLight(0xa4ffee, 0, 1.24);
   spill.position.set(-0.1, 1.065, 0.22);
+  spill.matrixAutoUpdate = false;
+  spill.updateMatrix();
   scene.add(crt, spill);
   crt.visible = false;
   const local = new T.Vector3(),

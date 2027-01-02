@@ -78,10 +78,19 @@ export function mix(
     "snap",
     "crawl",
   ]) {
-    const data = assets["private/" + id + ".mp3"];
-    if (data)
+    const key = "private/" + id + ".mp3";
+    const data = assets[key];
+    if (data) {
+      delete assets[key];
+      const raw =
+        data.byteOffset === 0 && data.byteLength === data.buffer.byteLength
+          ? data.buffer
+          : data.buffer.slice(
+              data.byteOffset,
+              data.byteOffset + data.byteLength,
+            );
       ctx
-        .decodeAudioData(data.buffer.slice(0))
+        .decodeAudioData(raw)
         .then((buffer) => {
           clips.set(id, buffer);
           if (id === "line") {
@@ -100,17 +109,20 @@ export function mix(
           if (id === "room") play(id, null, 2);
         })
         .catch(() => console.warn("Unable to decode", id));
+    }
   }
   const master = ctx.createDynamicsCompressor();
   master.connect(output);
   ambience.connect(master);
+  const delta = new Vector3(),
+    right = new Vector3();
   function play(id, position, level = 1, options = {}) {
     if (options.reverse) id += "-back";
     const buffer = clips.get(id);
     if (
       !buffer ||
       ctx.state === "closed" ||
-      (ctx.state === "suspended" && id !== "room")
+      (ctx.state !== "running" && id !== "room")
     )
       return;
     const source = ctx.createBufferSource(),
@@ -121,13 +133,13 @@ export function mix(
     source.loop = id === "room";
     const fullLevel = level;
     if (position) {
-      const delta = new Vector3(position.x, position.y ?? 0.45, position.z).sub(
-        camera.position,
-      );
+      delta
+        .set(position.x, position.y ?? 0.45, position.z)
+        .sub(camera.position);
       level /= Math.max(1, delta.length() * 0.28);
       pan.pan.value = delta
         .normalize()
-        .dot(new Vector3(1, 0, 0).applyQuaternion(camera.quaternion));
+        .dot(right.set(1, 0, 0).applyQuaternion(camera.quaternion));
     } else if (id === "line") pan.pan.value = -0.63;
     else if (id === "breath")
       pan.pan.value = Math.random() < 0.5 ? -0.86 : 0.86;
@@ -148,16 +160,16 @@ export function mix(
         source.stop();
       },
       track(point) {
-        const offset = new Vector3().subVectors(point, camera.position);
+        delta.subVectors(point, camera.position);
         gain.gain.setTargetAtTime(
-          fullLevel / Math.max(1, offset.length() * 0.28),
+          fullLevel / Math.max(1, delta.length() * 0.28),
           ctx.currentTime,
           0.04,
         );
         pan.pan.setTargetAtTime(
-          offset
+          delta
             .normalize()
-            .dot(new Vector3(1, 0, 0).applyQuaternion(camera.quaternion)),
+            .dot(right.set(1, 0, 0).applyQuaternion(camera.quaternion)),
           ctx.currentTime,
           0.03,
         );

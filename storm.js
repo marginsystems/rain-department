@@ -86,6 +86,8 @@ export function storm(scene, time, flash, floor, viewport, play) {
   );
   sky.position.set(0, 2.96, -0.3);
   sky.renderOrder = 1;
+  sky.matrixAutoUpdate = false;
+  sky.updateMatrix();
   scene.add(sky);
   const steps = footsteps();
   const beam = new T.Vector4();
@@ -217,6 +219,8 @@ function water(scene, time, flash, floor, steps, beam, power) {
   reflection.storeMultisampledDepthBuffer = false;
   reflectionGate(mirror);
   mirror.rotation.x = -Math.PI / 2;
+  mirror.matrixAutoUpdate = false;
+  mirror.updateMatrix();
   scene.add(mirror);
   return reflection;
 }

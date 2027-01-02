@@ -99,18 +99,26 @@ function fallingArms(skin, data) {
   const coords = rest.clone();
   g.setAttribute("position", coords);
   g.boundingSphere = new T.Sphere(new T.Vector3(0, 1, 0.2), 1);
+  const leftPoints = [],
+    rightPoints = [];
+  for (const i of points) {
+    const side = Math.sign(down[i * 3]);
+    if (side < 0) leftPoints.push(i);
+    else if (side > 0) rightPoints.push(i);
+  }
   let l, r;
   return (left, right) => {
     if (l === left && r === right) return;
     l = left;
     r = right;
-    for (const sign of [-1, 1]) {
-      const t = sign < 0 ? left : right;
+    for (const [t, sidePoints] of [
+      [left, leftPoints],
+      [right, rightPoints],
+    ]) {
       const b = phases.findIndex((p, j) => j > 0 && p >= t);
       const a = b - 1,
         weight = (t - phases[a]) / (phases[b] - phases[a]);
-      for (const i of points) {
-        if (Math.sign(down[i * 3]) !== sign) continue;
+      for (const i of sidePoints) {
         for (let j = i * 3; j < i * 3 + 3; j++)
           coords.array[j] = T.MathUtils.lerp(
             frames[a][j],

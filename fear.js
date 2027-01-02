@@ -1,29 +1,32 @@
 import { REMIX } from "./remix.config.js";
 import { Vector3, MathUtils } from "three";
 import { open } from "./floor.js";
+const probe = new Vector3(),
+  projected = new Vector3(),
+  lookDir = new Vector3();
 export function visible(camera, p) {
   const eye = camera.position;
   for (const distance of [-0.6, 0, 0.49]) {
-    const point = new Vector3(
+    probe.set(
       p.x + distance * Math.cos(p.angle),
       0.48,
       p.z - distance * Math.sin(p.angle),
     );
-    const screen = point.clone().project(camera);
+    projected.copy(probe).project(camera);
     if (
-      screen.z < 0 ||
-      screen.z >= 1 ||
-      Math.abs(screen.x) > 0.99 ||
-      Math.abs(screen.y) > 0.98
+      projected.z < 0 ||
+      projected.z >= 1 ||
+      Math.abs(projected.x) > 0.99 ||
+      Math.abs(projected.y) > 0.98
     )
       continue;
-    const steps = Math.ceil(eye.distanceTo(point) / 0.1);
+    const steps = Math.ceil(eye.distanceTo(probe) / 0.1);
     let clear = true;
     for (let j = 1; j < steps; j++)
       if (
         !open(
-          MathUtils.lerp(eye.x, point.x, j / steps),
-          MathUtils.lerp(eye.z, point.z, j / steps),
+          MathUtils.lerp(eye.x, probe.x, j / steps),
+          MathUtils.lerp(eye.z, probe.z, j / steps),
         )
       ) {
         clear = false;
@@ -48,7 +51,7 @@ export function encounters(play) {
       !used &&
       stage === 0 &&
       Math.hypot(pos.x + 0.68, pos.z - 2.96) < 0.56 &&
-      camera.getWorldDirection(new Vector3()).x < -0.34
+      camera.getWorldDirection(lookDir).x < -0.34
     ) {
       left = t;
       used = true;

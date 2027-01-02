@@ -27,9 +27,11 @@ export function bodycam(renderer, time, signal) {
   const flat = new T.OrthographicCamera(-1, 1, 1, -1, 0, 1);
   const geometry = new T.PlaneGeometry(2, 2);
   function pass(fragmentShader) {
-    return new T.Mesh(
+    const mesh = new T.Mesh(
       geometry,
       new T.ShaderMaterial({
+        depthTest: false,
+        depthWrite: false,
         uniforms: {
           time,
           signal,
@@ -46,6 +48,10 @@ export function bodycam(renderer, time, signal) {
           fragmentShader,
       }),
     );
+    mesh.frustumCulled = false;
+    mesh.matrixAutoUpdate = false;
+    mesh.updateMatrix();
+    return mesh;
   }
   const record = pass(`
   uniform vec2 center, span;
@@ -158,6 +164,11 @@ void main(){
       target.setSize(w, h);
       diffuse.setSize(Math.max(1, w >> 2), Math.max(1, h >> 2));
       halo.setSize(Math.max(64, w >> 1), Math.max(64, h >> 1));
+    },
+    dispose() {
+      target.dispose();
+      halo.dispose();
+      diffuse.dispose();
     },
     draw(scene, camera, dt, capture) {
       wet.value = T.MathUtils.damp(

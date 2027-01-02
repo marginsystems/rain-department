@@ -1,5 +1,6 @@
 import * as T from "three";
 import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
+import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 
 // Widths in key units. Leave separate wells for navigation and the number pad.
 export function layout() {
@@ -150,11 +151,32 @@ export function peripherals({ canvas, shape, box, soft, tube, ivory, black }) {
   }
 
   const buttons = [-0.0178, 0.0178].map((x) => contour(button.clone(), x));
+  const mouseButtons = mergeGeometries(buttons, false);
+  for (const g of buttons) g.dispose();
+  button.dispose();
+  const mouseBlackParts = [
+    new RoundedBoxGeometry(0.22, 0.004, 0.26, 1, 0.002).translate(
+      0.3,
+      0.761,
+      0.23,
+    ),
+    new RoundedBoxGeometry(0.055, 0.01, 0.093, 1, 0.005).translate(
+      0.282,
+      0.768,
+      0.246,
+    ),
+    new RoundedBoxGeometry(0.012, 0.009, 0.029, 1, 0.004).translate(
+      0.282,
+      0.803,
+      0.218,
+    ),
+  ];
+  const mouseBlack = mergeGeometries(mouseBlackParts, false);
+  for (const part of mouseBlackParts) part.dispose();
   const wheel = new T.CylinderGeometry(0.009, 0.009, 0.008, 32).rotateZ(
     Math.PI / 2,
   );
   return (alternate) => {
-    soft(-0.09, 0.776, 0.269, 0.48, 0.032, 0.165, ivory, 0.009);
     for (const [x, w] of [
       [-0.168, 0.302],
       [0.018, 0.062],
@@ -173,11 +195,9 @@ export function peripherals({ canvas, shape, box, soft, tube, ivory, black }) {
         i ? black : 0x548967,
       );
     if (alternate) return;
-    soft(0.3, 0.761, 0.23, 0.22, 0.004, 0.26, black, 0.002);
-    soft(0.282, 0.768, 0.246, 0.055, 0.01, 0.093, black, 0.005);
+    shape(mouseBlack, 0, 0, 0, 1, 1, 1, black);
     shape(shell, 0.282, 0.788, 0.246, 1, 1, 1, ivory);
-    for (const g of buttons) shape(g, 0.282, 0.805, 0.246, 1, 1, 1, ivory);
-    soft(0.282, 0.803, 0.218, 0.012, 0.009, 0.029, black, 0.004);
+    shape(mouseButtons, 0.282, 0.805, 0.246, 1, 1, 1, ivory);
     shape(wheel, 0.282, 0.807, 0.218, 1, 1, 1, black);
     tube(0.282, 0.78, 0.184, 0.0046, 0.019, 0.0046, black, 0, Math.PI / 2);
   };

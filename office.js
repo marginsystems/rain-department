@@ -5,6 +5,7 @@ import { partitionFinishes, partitions } from "./partitions.js";
 import { peripherals } from "./peripherals.js";
 import * as T from "three";
 import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
+import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 export function office(scene, mapsBaked, time, flash) {
   let seed = 832;
   const rand = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
@@ -119,7 +120,93 @@ export function office(scene, mapsBaked, time, flash) {
   const black = 0x17191b,
     steel = mat(0x858989, 2),
     ivory = mat(0xc2bfa9, 2),
-    navy = mat(REMIX.office.chairColors[1], 1);
+    navy = mat(REMIX.office.chairColors[1], 1),
+    led = lit(0xfe7127);
+  const contactPlane = new T.PlaneGeometry(1, 1);
+  function bakeSoft(parts) {
+    const o = new T.Object3D();
+    const geos = parts.map(
+      ([x, y, z, w, h, d, r = 0.02, ry = 0, rx = 0, rz = 0]) => {
+        const g = new RoundedBoxGeometry(w, h, d, 1, r);
+        o.position.set(x, y, z);
+        o.rotation.set(rx, ry, rz, "YXZ");
+        o.updateMatrix();
+        return g.applyMatrix4(o.matrix);
+      },
+    );
+    const merged = mergeGeometries(geos, false);
+    for (const g of geos) g.dispose();
+    return merged;
+  }
+  function mergeGroup(group) {
+    if (!group.children.length) return;
+    const parts = new Map();
+    for (const child of group.children) {
+      const key = child.material.uuid + (child.geometry.index ? ":i" : ":n");
+      if (!parts.has(key)) parts.set(key, { m: child.material, geos: [] });
+      child.updateMatrix();
+      parts
+        .get(key)
+        .geos.push(child.geometry.clone().applyMatrix4(child.matrix));
+    }
+    group.clear();
+    for (const { m, geos } of parts.values()) {
+      const merged = mergeGeometries(geos, false);
+      for (const geo of geos) geo.dispose();
+      const mesh = new T.Mesh(merged, m);
+      mesh.castShadow = mesh.receiveShadow = true;
+      mesh.matrixAutoUpdate = false;
+      mesh.updateMatrix();
+      group.add(mesh);
+    }
+  }
+  // Monitor case, keyboard base, and phone ivory body/saddle share one station batch.
+  const stationIvory = bakeSoft([
+    [-0.1, 1.018, -0.186, 0.405, 0.35, 0.38, 0.032],
+    [-0.09, 0.776, 0.269, 0.48, 0.032, 0.165, 0.009],
+    [-0.59, 0.798, 0.134, 0.257, 0.061, 0.24, 0.011],
+    [-0.541, 0.834, 0.134, 0.15, 0.041, 0.234, 0.009, 0, 0.17],
+    ...[-1, 1].flatMap((end) => {
+      const seat = 0.135 + end * 0.099;
+      return [
+        [-0.674, 0.834, seat, 0.084, 0.017, 0.064, 0.006],
+        ...[-1, 1].map((side) => [
+          -0.674 + side * 0.042,
+          0.846,
+          seat,
+          0.009,
+          0.034,
+          0.051,
+          0.004,
+        ]),
+      ];
+    }),
+  ]);
+  const stationBlack = bakeSoft([
+    [-0.1, 1.035, 0.003, 0.377, 0.275, 0.022, 0.01],
+    [-0.59, 0.764, 0.134, 0.246, 0.012, 0.229, 0.004],
+    ...[-1, 1].map((end) => [
+      -0.674,
+      0.842,
+      0.135 + end * 0.099,
+      0.066,
+      0.004,
+      0.054,
+      0.002,
+    ]),
+  ]);
+  const restHandsetIvory = bakeSoft([
+    [-0.674, 0.91, 0.135, 0.057, 0.045, 0.265, 0.022],
+    ...[-1, 1].map((i) => [
+      -0.674,
+      0.879,
+      0.135 + i * 0.099,
+      0.077,
+      0.07,
+      0.078,
+      0.02,
+    ]),
+  ]);
   const inputDevices = peripherals({
     canvas,
     shape,
@@ -145,13 +232,13 @@ export function office(scene, mapsBaked, time, flash) {
       c.textAlign = "center";
       c.fillText(title, 192, paper ? 55 : H * 0.72, 350);
       if (paper) {
-        for (let i = 83; i < H - 25; i += 15)
+        c.font = "11px monospace";
+        c.textAlign = "left";
+        for (let i = 83; i < H - 25; i += 15) {
+          c.fillStyle = i % 45 === 8 ? "#202624" : "#44443b";
           for (let j = 23; j < 334; j += 75) {
-            c.font = "11px monospace";
-            c.textAlign = "left";
             const value = rand(),
               row = rand();
-            c.fillStyle = i % 45 === 8 ? "#202624" : "#44443b";
             c.fillText(
               j === 23
                 ? "RD-" + Math.floor(1e5 * value)
@@ -167,6 +254,7 @@ export function office(scene, mapsBaked, time, flash) {
             );
             if (j === 23 && (i - 83) % 90 === 0) c.fillRect(21, i - 12, 341, 1);
           }
+        }
         c.fillStyle = "#46352a18";
         c.fillRect(183, 0, 3, H);
         c.fillRect(0, H * 0.55, 384, 2);
@@ -326,6 +414,8 @@ export function office(scene, mapsBaked, time, flash) {
   function station(x, z, id) {
     const number = Number(id.slice(1));
     const alternate = (x === -2.86 && z === 0) || [1, 4, 12].includes(number);
+    ox = x;
+    oz = z;
     if (x || z || !mapsBaked)
       for (const [u, v, w, d] of [
         [-0.59, 0.14, 0.54, 0.44],
@@ -335,18 +425,19 @@ export function office(scene, mapsBaked, time, flash) {
         [-0.95, -0.09, 0.46, 0.48],
         [0.85, -0.23, 0.52, 0.46],
       ]) {
-        const shadow = new T.Mesh(new T.PlaneGeometry(w, d), contact);
-        shadow.position.set(
-          u + x + (alternate && u < 0.5 && u > -0.8 ? 0.54 : 0),
+        shape(
+          contactPlane,
+          u + (alternate && u < 0.5 && u > -0.8 ? 0.54 : 0),
           0.759,
-          v + z,
+          v,
+          w,
+          d,
+          1,
+          contact,
+          0,
+          -Math.PI / 2,
         );
-        shadow.rotation.x = -Math.PI / 2;
-        scene.add(shadow);
       }
-
-    ox = x;
-    oz = z;
     partitions({ box, soft, ball, steel, black, receiver, finishes }, id);
     const dept = number < 5 ? "INTAKE" : number < 10 ? "OPS" : "CLAIMS";
     print(-0.96, 1.913, -0.411, 0.32, 0.097, id + " | " + dept);
@@ -461,12 +552,12 @@ export function office(scene, mapsBaked, time, flash) {
     if (alternate) ox += 0.54;
     // swivel base, case, inset CRT glass
     tube(-0.1, 0.79, -0.109, 0.164, 0.065, 0.164, ivory);
-    soft(-0.1, 1.018, -0.186, 0.405, 0.35, 0.38, ivory, 0.032);
-    soft(-0.1, 1.035, 0.003, 0.377, 0.275, 0.022, black, 0.01);
+    shape(stationIvory, 0, 0, 0, 1, 1, 1, ivory);
+    shape(stationBlack, 0, 0, 0, 1, 1, 1, black);
     soft(-0.1, 1.035, 0.014, 0.353, 0.251, 0.017, number === 7 ? glass : mat(0x10151d, 2), 0.008);
     for (let j = 0; j < 5; j++)
       box(0.013 + j * 0.013, 0.884, 0.008, 0.009, 0.012, 0.009, steel);
-    box(0.072, 0.885, 0.011, 0.009, 0.005, 0.006, lit(0xfe7127));
+    box(0.072, 0.885, 0.011, 0.009, 0.005, 0.006, led);
     for (let j = 0; j < 12; j++)
       box(-0.298, 1.076, -0.105 - j * 0.014, 0.011, 0.097, 0.005, black);
     inputDevices(alternate);
@@ -489,27 +580,7 @@ export function office(scene, mapsBaked, time, flash) {
       );
     if (alternate) ox += 0.54;
     // phone
-    // Level plinth seats the phone on the desktop. Only the dial deck tilts.
-    soft(-0.59, 0.764, 0.134, 0.246, 0.012, 0.229, black, 0.004);
-    soft(-0.59, 0.798, 0.134, 0.257, 0.061, 0.24, ivory, 0.011);
-    soft(-0.541, 0.834, 0.134, 0.15, 0.041, 0.234, ivory, 0.009, 0, 0.17);
-    // The saddle stays on the base when the receiver leaves it.
-    for (const end of [-1, 1]) {
-      const seat = 0.135 + end * 0.099;
-      soft(-0.674, 0.834, seat, 0.084, 0.017, 0.064, ivory, 0.006);
-      soft(-0.674, 0.842, seat, 0.066, 0.004, 0.054, black, 0.002);
-      for (const side of [-1, 1])
-        soft(
-          -0.674 + side * 0.042,
-          0.846,
-          seat,
-          0.009,
-          0.034,
-          0.051,
-          ivory,
-          0.004,
-        );
-    }
+    // Plinth, body, tilted dial deck, and saddle are baked into stationIvory/stationBlack.
     soft(-0.674, 0.829, 0.135, 0.061, 0.006, 0.108, 0x363733, 0.003);
     for (const end of [-1, 1])
       box(-0.674, 0.838, 0.135 + end * 0.038, 0.036, 0.014, 0.012, black);
@@ -536,11 +607,11 @@ export function office(scene, mapsBaked, time, flash) {
           keys,
         );
     moving = !!mapsBaked && !x && !z;
-    if (moving) handset.position.set(-0.674, 0.91, 0.135);
-    soft(-0.674, 0.91, 0.135, 0.057, 0.045, 0.265, ivory, 0.022);
-    for (let i of [-1, 1])
-      soft(-0.674, 0.879, 0.135 + i * 0.099, 0.077, 0.07, 0.078, ivory, 0.02);
     if (moving) {
+      handset.position.set(-0.674, 0.91, 0.135);
+      soft(-0.674, 0.91, 0.135, 0.057, 0.045, 0.265, ivory, 0.022);
+      for (let i of [-1, 1])
+        soft(-0.674, 0.879, 0.135 + i * 0.099, 0.077, 0.07, 0.078, ivory, 0.02);
       for (let k = 0; k < 8; k++)
         box(-0.69 + k * 0.005, 0.934, 0.057, 0.002, 0.001, 0.024, black);
       for (const sign of [-1, 1]) {
@@ -558,7 +629,8 @@ export function office(scene, mapsBaked, time, flash) {
           );
       }
       moving = false;
-    } else
+    } else {
+      shape(restHandsetIvory, 0, 0, 0, 1, 1, 1, ivory);
       for (let i = 0; i < 27; i++) {
         const a = i / 26;
         ball(
@@ -571,6 +643,7 @@ export function office(scene, mapsBaked, time, flash) {
           black,
         );
       }
+    }
     ox = x;
     for (let i = 0; i < 18; i++)
       box(
@@ -584,53 +657,51 @@ export function office(scene, mapsBaked, time, flash) {
         rand() * 0.12,
       );
     if (!x && !z) {
-      const cord = (points, r) => {
-        const path = new T.CatmullRomCurve3(
-          points.map((p) => new T.Vector3(...p)),
-        );
-        shape(
-          new T.TubeGeometry(path, 48, r, 8, false),
-          0,
-          0,
-          0,
-          1,
-          1,
-          1,
-          black,
-        );
-      };
-      cord(
+      const cords = [
         [
-          [0.28, 0.78, 0.19],
-          [0.33, 0.765, 0.11],
-          [0.38, 0.763, 0.02],
-          [0.23, 0.763, -0.096],
-          [0.13, 0.763, -0.12],
-          [0.08, 0.825, -0.22],
+          [
+            [0.28, 0.78, 0.19],
+            [0.33, 0.765, 0.11],
+            [0.38, 0.763, 0.02],
+            [0.23, 0.763, -0.096],
+            [0.13, 0.763, -0.12],
+            [0.08, 0.825, -0.22],
+          ],
+          0.0034,
         ],
-        0.0034,
-      );
-      cord(
         [
-          [-0.13, 0.779, 0.19],
-          [-0.24, 0.769, 0.14],
-          [-0.39, 0.765, 0.12],
-          [-0.407, 0.77, -0.1],
-          [-0.28, 0.79, -0.32],
+          [
+            [-0.13, 0.779, 0.19],
+            [-0.24, 0.769, 0.14],
+            [-0.39, 0.765, 0.12],
+            [-0.407, 0.77, -0.1],
+            [-0.28, 0.79, -0.32],
+          ],
+          0.0043,
         ],
-        0.0043,
-      );
-      cord(
         [
-          [0.79, 0.19, -0.32],
-          [0.54, 0.028, -0.09],
-          [0.22, 0.01, -0.13],
-          [-0.12, 0.008, 0.18],
-          [-0.44, 0.01, 0.07],
-          [-0.46, 0.65, -0.22],
+          [
+            [0.79, 0.19, -0.32],
+            [0.54, 0.028, -0.09],
+            [0.22, 0.01, -0.13],
+            [-0.12, 0.008, 0.18],
+            [-0.44, 0.01, 0.07],
+            [-0.46, 0.65, -0.22],
+          ],
+          0.009,
         ],
-        0.009,
+      ].map(
+        ([points, r]) =>
+          new T.TubeGeometry(
+            new T.CatmullRomCurve3(points.map((p) => new T.Vector3(...p))),
+            48,
+            r,
+            8,
+            false,
+          ),
       );
+      shape(mergeGeometries(cords, false), 0, 0, 0, 1, 1, 1, black);
+      for (const c of cords) c.dispose();
       // Pen, rubber grip, speaker vents and a stepped seam under the case.
       tube(-0.512, 0.767, 0.34, 0.006, 0.146, 0.006, 0x202428, 0, -0.11, 1.57);
       tube(-0.589, 0.767, 0.34, 0.005, 0.017, 0.005, steel, 0, -0.11, 1.57);
@@ -732,6 +803,8 @@ export function office(scene, mapsBaked, time, flash) {
     for (let i = -2; i <= 2; i++)
       station(i * 2.86, z, "D" + (7 + i + (z === 0 ? 0 : z > 0 ? 5 : -5)));
   ox = oz = 0;
+  mergeGroup(handset);
+  mergeGroup(swivel);
   archives({
     box,
     soft,
@@ -771,6 +844,8 @@ export function office(scene, mapsBaked, time, flash) {
   );
   tab.position.set(-0.044, 0.0215, 0.017);
   tab.rotation.x = -Math.PI / 2;
+  tab.matrixAutoUpdate = false;
+  tab.updateMatrix();
   folder.add(tab);
   scene.add(folder);
   for (const x of [-2.4, -1.78, 1.78, 2.4]) cabinet(x, 3.44, 5, 0.61);
@@ -810,13 +885,19 @@ export function office(scene, mapsBaked, time, flash) {
   // Bounce around the diffuser and rolled edge of the fixture.
   const spill = new T.PointLight(0xdaefff, 0.58, 1.7);
   spill.position.set(-2.5, 3.48, -1.62);
+  spill.matrixAutoUpdate = false;
+  spill.updateMatrix();
   if (mapsBaked) {
     scene.add(spill);
     const bounce = new T.PointLight(0xe1eef2, 2.37, 3.36);
     bounce.position.set(-2.48, 1.96, 0.87);
+    bounce.matrixAutoUpdate = false;
+    bounce.updateMatrix();
     scene.add(bounce);
     const edge = new T.PointLight(0xffdfbd, 0.93, 2.85);
     edge.position.set(1.7, 1.53, 1.81);
+    edge.matrixAutoUpdate = false;
+    edge.updateMatrix();
     scene.add(edge);
     circuit.push(spill, bounce, edge);
   }
@@ -831,6 +912,7 @@ export function office(scene, mapsBaked, time, flash) {
     c.fillStyle = "#17242b88";
     for (let i = 0; i <= 320; i += 40) c.fillRect(0, i + 5, 512, 5);
   });
+  circuit.push(glow);
   const fixtures = [];
   for (let i = -8; i < 8; i++)
     for (let j = -8; j < 8; j++) {
@@ -845,8 +927,9 @@ export function office(scene, mapsBaked, time, flash) {
             j === 4 ||
             (j === -4 && i === -7) ||
             (i === -3 && j === -8);
-          const bulb = on ? glow.clone() : mat(0x262d34);
-          if (on) circuit.push(bulb);
+          const near = Math.abs(x) < 3 && Math.abs(z) < 5;
+          const bulb = on ? (near ? glow.clone() : glow) : mat(0x262d34);
+          if (on && near) circuit.push(bulb);
           box(x, 3.765, z, 0.8, 0.02, 0.5, bulb);
           box(x, 3.74, z, 0.816, 0.05, 0.012, steel);
           const light = new T.PointLight(
@@ -855,17 +938,52 @@ export function office(scene, mapsBaked, time, flash) {
             5,
           );
           light.position.set(x, 3.5, z);
-          if ((!mapsBaked || on) && Math.abs(x) < 3 && Math.abs(z) < 5) {
+          light.matrixAutoUpdate = false;
+          light.updateMatrix();
+          if ((!mapsBaked || on) && near) {
             scene.add(light);
             circuit.push(light);
             if (on) fixtures.push({ bulb, light, color: bulb.color.clone() });
           }
         }
     }
+  const lowCount = new Map();
+  for (const [key, { g, m, a }] of batches) {
+    if (
+      a.length <= 5 &&
+      !g.index &&
+      m.isMeshStandardMaterial &&
+      m.onBeforeCompile === T.Material.prototype.onBeforeCompile
+    ) {
+      if (!lowCount.has(m.uuid)) lowCount.set(m.uuid, []);
+      lowCount.get(m.uuid).push(key);
+    }
+  }
+  const identity = new T.Matrix4();
+  for (const keysToMerge of lowCount.values()) {
+    if (keysToMerge.length < 2) continue;
+    const geos = [];
+    let material;
+    for (const key of keysToMerge) {
+      const { g, m, a } = batches.get(key);
+      material = m;
+      for (const matrix of a) geos.push(g.clone().applyMatrix4(matrix));
+      batches.delete(key);
+    }
+    const merged = mergeGeometries(geos, false);
+    for (const geo of geos) geo.dispose();
+    batches.set("merged:" + material.uuid, {
+      g: merged,
+      m: material,
+      a: [identity],
+    });
+  }
   for (const { g, m, a } of batches.values()) {
     const mesh = new T.InstancedMesh(g, m, a.length);
     a.forEach((v, i) => mesh.setMatrixAt(i, v));
     mesh.castShadow = mesh.receiveShadow = !m.isMeshBasicMaterial;
+    mesh.matrixAutoUpdate = false;
+    mesh.updateMatrix();
     scene.add(mesh);
   }
   const full = circuit.map((item) =>

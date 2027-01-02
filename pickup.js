@@ -2,6 +2,7 @@ import { REMIX } from "./remix.config.js";
 import { grain } from "./surface.js";
 import { leftHand } from "./left-hand.js";
 import * as T from "three";
+import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 const v = (...args) => new T.Vector3(...args);
 export const release = 3.94;
 export function pickup(scene, receiver, play) {
@@ -62,12 +63,16 @@ export function pickup(scene, receiver, play) {
   sleeve.add(band);
   const trim = new T.Mesh(new T.TorusGeometry(0.05, 0.0016, 8, 48), fabric);
   trim.position.z = 0.021;
+  trim.matrixAutoUpdate = false;
+  trim.updateMatrix();
   band.add(trim);
 
   const cord = new T.Mesh(
     new T.BufferGeometry(),
     new T.MeshStandardMaterial({ color: 0x3e403d, roughness: 0.39 }),
   );
+  cord.matrixAutoUpdate = false;
+  cord.updateMatrix();
   scene.add(cord);
   // Dynamic helical lead with a slack section that settles on the desktop.
   function wind(lift, t) {
@@ -119,15 +124,20 @@ export function pickup(scene, receiver, play) {
     depthWrite: false,
     color: 0xbac0b3,
   });
+  const rows = [];
   for (let row = 0; row < 4; row++) {
     const face = new T.PlaneGeometry(0.102, 0.026);
     const uv = face.attributes.uv;
     for (let i = 0; i < uv.count; i++) uv.setY(i, (3 - row + uv.getY(i)) / 4);
-    const plate = new T.Mesh(face, digits);
-    plate.rotation.x = -Math.PI / 2;
-    plate.position.set(-0.544, 0.871 - row * 0.005, 0.095 + row * 0.034);
-    scene.add(plate);
+    face.rotateX(-Math.PI / 2);
+    face.translate(-0.544, 0.871 - row * 0.005, 0.095 + row * 0.034);
+    rows.push(face);
   }
+  const plate = new T.Mesh(mergeGeometries(rows, false), digits);
+  for (const face of rows) face.dispose();
+  plate.matrixAutoUpdate = false;
+  plate.updateMatrix();
+  scene.add(plate);
   const strip = document.createElement("canvas");
   strip.width = 512;
   strip.height = 96;
@@ -143,6 +153,8 @@ export function pickup(scene, receiver, play) {
   );
   tag.rotation.x = -Math.PI / 2 + 0.17;
   tag.position.set(-0.545, 0.871, 0.043);
+  tag.matrixAutoUpdate = false;
+  tag.updateMatrix();
   scene.add(tag);
   let previous = -1;
   return (t, eye = v(-0.55, 1.22, 0.83)) => {

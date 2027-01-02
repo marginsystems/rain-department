@@ -28,7 +28,8 @@ function routes(open) {
 
 export function sightings(open, random = Math.random) {
   const paths = routes(open);
-  const screen = new Vector3();
+  const screen = new Vector3(),
+    forward = new Vector3();
   let remaining = firstGlimpse[0] + random() * firstGlimpse[1],
     active = null,
     retry = 0;
@@ -102,7 +103,7 @@ export function sightings(open, random = Math.random) {
       pz = z + dz * d;
     camera.updateMatrixWorld();
     screen.set(px, 0.53, pz).project(camera);
-    const forward = camera.getWorldDirection(new Vector3()).setY(0).normalize();
+    camera.getWorldDirection(forward).setY(0).normalize();
     const toward =
       side * (active.heading.x * forward.z - active.heading.z * forward.x);
     // Kill the entire sighting (including its reflection) before it can be
