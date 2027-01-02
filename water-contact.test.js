@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { footsteps } from "./water-contact.js";
-import { readFileSync } from "node:fs";
+import { readFileSync, statSync } from "node:fs";
 import { createHash } from "node:crypto";
 
 test("floor impacts alternate with gait and stay anchored while the camera moves", () => {
@@ -34,4 +34,13 @@ test("the local carpet maps match the recorded CC0 provider hashes", () => {
     assert.deepEqual(file.pixels, [2048, 2048]);
     assert.equal(createHash("sha256").update(bytes).digest("hex"), file.sha256);
   }
+});
+
+test("phones get a small copy of every carpet map", () => {
+  const sizes = ["Diffuse", "nor_gl", "arm"].map(
+    (role) =>
+      statSync(new URL("./carpet/phone/" + role + ".jpg", import.meta.url)).size,
+  );
+  assert.ok(sizes.every((size) => size > 1e5));
+  assert.ok(sizes.reduce((sum, size) => sum + size) < 1.5e6);
 });
