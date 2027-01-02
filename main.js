@@ -110,7 +110,7 @@ onresize = () => {
   renderer.setPixelRatio(
     touchInput.matches ? Math.min(devicePixelRatio, 1.5) : devicePixelRatio,
   );
-  renderer.setSize(innerWidth, innerHeight);
+  renderer.setSize(innerWidth, innerHeight, false);
   reflection.samples = post.samples;
   // If HDR MSAA is unavailable use a 2x2 resolve on both views.
   const scale = !post.samples && 2 * Math.max(canvas.width,canvas.height) <= renderer.capabilities.maxTextureSize ? 2 : 1;
